@@ -12,7 +12,8 @@ $check = function (string $nome, bool $cond) use (&$ok, &$falhas) {
 };
 try {
     $vai = Tenant::query()->where('slug', 'vaide55')->firstOrFail();
-    $cidade = City::query()->where('tenant_id', $vai->id)->firstOrFail();
+    $cidade = City::withoutGlobalScopes()->where('tenant_id', $vai->id)->first()
+        ?? tap(City::withoutGlobalScopes()->firstOrFail()->replicate()->forceFill(['tenant_id' => $vai->id, 'name' => 'Cidade Exclusao Teste']))->save();
     $novo = fn (string $tel, string $papel) => User::query()->create(['tenant_id' => $vai->id, 'name' => 'Pessoa Teste', 'phone' => $tel, 'email' => 'p@teste.local', 'cpf' => '95098305004', 'role' => $papel, 'status' => 'active']);
     $p = $novo('51911119901', 'passenger');
     $m = $novo('51911119901', 'driver');
