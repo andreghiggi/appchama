@@ -66,7 +66,10 @@
       "ios": {
         "ascAppId": "6841072442",
         "appleTeamId": "733PU77L32",
-        "language": "pt-BR"
+        "language": "pt-BR",
+        "ascApiKeyPath": "C:/Android/keys/AuthKey_B3SQW39J64.p8",
+        "ascApiKeyId": "B3SQW39J64",
+        "ascApiKeyIssuerId": "38e89705-eded-4cc4-b9a1-cb31194560ca"
       }
     }
   }
