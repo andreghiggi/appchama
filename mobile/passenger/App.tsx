@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, View } from 'react-native';
+import { ActivityIndicator, Image, ImageSourcePropType, Platform, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { TelaSegura } from '../shared/TelaSegura';
@@ -27,11 +26,12 @@ import { registrarPush } from '../shared/push';
 const Tab = createBottomTabNavigator();
 const queryClient = new QueryClient();
 
-const ICONES_ABAS: Record<string, React.ComponentProps<typeof Ionicons>['name']> = {
-  'Início': 'home-outline',
-  Corridas: 'time-outline',
-  Ajuda: 'help-circle-outline',
-  Sair: 'log-out-outline',
+// Imagens (e não fonte de ícones): a fonte não carrega no app instalado e o menu ficava sem desenho.
+const ICONES_ABAS: Record<string, ImageSourcePropType> = {
+  'Início': require('./assets/abas/inicio.png'),
+  Corridas: require('./assets/abas/corridas.png'),
+  Ajuda: require('./assets/abas/ajuda.png'),
+  Sair: require('./assets/abas/sair.png'),
 };
 
 function MainApp() {
@@ -169,7 +169,7 @@ function MainApp() {
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
-        tabBarIcon: ({ color, size }) => <Ionicons name={ICONES_ABAS[route.name] ?? 'ellipse-outline'} color={color} size={size} />,
+        tabBarIcon: ({ color }) => <Image source={ICONES_ABAS[route.name]} style={{ width: 24, height: 24, tintColor: color }} />,
         headerStyle: { backgroundColor: theme.ink },
         headerTintColor: '#fff',
         tabBarActiveTintColor: theme.ink,

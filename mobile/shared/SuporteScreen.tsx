@@ -149,7 +149,7 @@ function Lista({ papel, onNovo, onAbrir, onContaExcluida }: { papel: 'passenger'
       ListFooterComponent={<ExcluirConta onExcluida={onContaExcluida} />}
       ListHeaderComponent={
         <View>
-          <Text style={styles.title}>Ajuda e suporte</Text>
+          {papel === 'driver' ? <Text style={styles.title}>Ajuda e suporte</Text> : null}
           <Text style={styles.sub}>
             {papel === 'driver'
               ? 'Fale com a equipe sobre corridas, crédito, saques ou qualquer problema.'
