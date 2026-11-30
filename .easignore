@@ -1,0 +1,21 @@
+# Enviado ao EAS Build: so o necessario para compilar os apps
+node_modules/
+**/node_modules/
+**/android/
+**/ios/
+**/.expo/
+**/dist/
+api/
+docs/
+infra/
+backlog/
+scripts/
+.git/
+*.apk
+*.aab
+*.keystore
+*.jks
+*.p8
+.env
+**/.env
+**/google-services.json
