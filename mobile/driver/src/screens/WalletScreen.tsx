@@ -1,3 +1,4 @@
+import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -177,6 +178,7 @@ export default function WalletScreen({ onBack }: Props) {
 
   return (
     <ScrollView contentContainerStyle={[styles.container, { paddingTop: 20 + insets.top }]}>
+      <StatusBar style="dark" />
       <Pressable onPress={onBack} style={styles.back} hitSlop={16}>
         <Text style={styles.backText}>← Voltar</Text>
       </Pressable>

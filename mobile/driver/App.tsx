@@ -124,11 +124,21 @@ function MainApp() {
   }
 
   if (showHistory) {
-    return <HistoryScreen onBack={() => setShowHistory(false)} />;
+    return (
+      <>
+        <StatusBar style="dark" />
+        <HistoryScreen onBack={() => setShowHistory(false)} />
+      </>
+    );
   }
 
   if (showSupport) {
-    return <SuporteScreen papel="driver" onBack={() => setShowSupport(false)} onContaExcluida={async () => { setShowSupport(false); await logout(); }} />;
+    return (
+      <>
+        <StatusBar style="dark" />
+        <SuporteScreen papel="driver" onBack={() => setShowSupport(false)} onContaExcluida={async () => { setShowSupport(false); await logout(); }} />
+      </>
+    );
   }
 
   if (offer) {

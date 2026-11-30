@@ -150,7 +150,7 @@ function Lista({ papel, onNovo, onAbrir, onContaExcluida }: { papel: 'passenger'
       ListHeaderComponent={
         <View>
           {papel === 'driver' ? <Text style={styles.title}>Ajuda e suporte</Text> : null}
-          <Text style={styles.sub}>
+          <Text style={[styles.sub, papel === 'passenger' && { marginTop: 16 }]}>
             {papel === 'driver'
               ? 'Fale com a equipe sobre corridas, crédito, saques ou qualquer problema.'
               : 'Fale com a equipe sobre uma corrida, pagamento ou qualquer problema.'}
