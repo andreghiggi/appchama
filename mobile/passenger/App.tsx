@@ -3,6 +3,7 @@ import { ActivityIndicator, Platform, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { TelaSegura } from '../shared/TelaSegura';
@@ -25,6 +26,13 @@ import { registrarPush } from '../shared/push';
 
 const Tab = createBottomTabNavigator();
 const queryClient = new QueryClient();
+
+const ICONES_ABAS: Record<string, React.ComponentProps<typeof Ionicons>['name']> = {
+  'Início': 'home-outline',
+  Corridas: 'time-outline',
+  Ajuda: 'help-circle-outline',
+  Sair: 'log-out-outline',
+};
 
 function MainApp() {
   const { user, loading, logout } = useAuth();
@@ -160,17 +168,18 @@ function MainApp() {
 
   return (
     <Tab.Navigator
-      screenOptions={{
+      screenOptions={({ route }) => ({
+        tabBarIcon: ({ color, size }) => <Ionicons name={ICONES_ABAS[route.name] ?? 'ellipse-outline'} color={color} size={size} />,
         headerStyle: { backgroundColor: theme.ink },
         headerTintColor: '#fff',
         tabBarActiveTintColor: theme.ink,
-      }}
+      })}
     >
-      <Tab.Screen name="Início" options={{ title: `Olá, ${user.name.split(' ')[0]}` }}>
+      <Tab.Screen name="Início" options={{ title: `Olá, ${user.name.split(' ')[0]}`, tabBarLabel: 'Início' }}>
         {() => <HomeScreen onRideActive={setActiveRide} />}
       </Tab.Screen>
       <Tab.Screen name="Corridas" component={HistoryScreen} />
-      <Tab.Screen name="Ajuda" options={{ title: 'Ajuda e suporte', tabBarBadge: ajudaNova > 0 ? ajudaNova : undefined }}>
+      <Tab.Screen name="Ajuda" options={{ title: 'Ajuda e suporte', tabBarLabel: 'Ajuda', tabBarBadge: ajudaNova > 0 ? ajudaNova : undefined }}>
         {() => <SuporteScreen papel="passenger" onContaExcluida={logout} />}
       </Tab.Screen>
       <Tab.Screen name="Sair" listeners={{ tabPress: (e) => { e.preventDefault(); logout(); } }}>
