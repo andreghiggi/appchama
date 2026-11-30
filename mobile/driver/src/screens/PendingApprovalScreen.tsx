@@ -4,6 +4,7 @@ import { LogoutButton } from '../components/LogoutButton';
 import { useAuth } from '../context/AuthContext';
 import { BRAND_NAME, theme } from '../../../shared/theme';
 import { subscriptionStatusLabel } from '../../../shared/labels';
+import { ExcluirConta } from '../../../shared/ExcluirConta';
 
 export default function PendingApprovalScreen() {
   const { user, logout, refreshUser } = useAuth();
@@ -65,6 +66,7 @@ export default function PendingApprovalScreen() {
         <ActivityIndicator size="small" color={theme.amber} />
         <Text style={styles.hint}>Aguardando validação… esta tela atualiza automaticamente.</Text>
       </View>
+      <ExcluirConta onExcluida={logout} />
     </View>
   );
 }

@@ -33,7 +33,7 @@ function driverNeedsApproval(user: User): boolean {
 }
 
 function MainApp() {
-  const { user, loading } = useAuth();
+  const { user, loading, logout } = useAuth();
 
   // Registra o aparelho para receber notificações (nova corrida, motorista chegou, cancelamento...).
   useEffect(() => {
@@ -128,7 +128,7 @@ function MainApp() {
   }
 
   if (showSupport) {
-    return <SuporteScreen papel="driver" onBack={() => setShowSupport(false)} />;
+    return <SuporteScreen papel="driver" onBack={() => setShowSupport(false)} onContaExcluida={async () => { setShowSupport(false); await logout(); }} />;
   }
 
   if (offer) {

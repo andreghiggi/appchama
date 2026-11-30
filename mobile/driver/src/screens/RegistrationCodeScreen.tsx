@@ -11,6 +11,7 @@ import { LogoutButton } from '../components/LogoutButton';
 import { api } from '../../../shared/api';
 import { BRAND_NAME, theme } from '../../../shared/theme';
 import { useAuth } from '../context/AuthContext';
+import { ExcluirConta } from '../../../shared/ExcluirConta';
 
 export default function RegistrationCodeScreen() {
   const { user, logout, refreshUser } = useAuth();
@@ -69,6 +70,7 @@ export default function RegistrationCodeScreen() {
       </Pressable>
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
+      <ExcluirConta onExcluida={logout} />
     </View>
   );
 }

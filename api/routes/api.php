@@ -34,6 +34,7 @@ Route::prefix('v1')->middleware(['tenant'])->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me', fn (Request $request) => $request->user()->load('driver.vehicles'));
         Route::put('/profile', [ProfileController::class, 'update']);
+        Route::delete('/account', [\App\Http\Controllers\Api\AccountController::class, 'destroy'])->middleware('throttle:5,1');
         Route::put('/auth/password', [AuthController::class, 'setPassword'])->middleware('throttle:10,1');
 
         Route::get('/rides', [RideController::class, 'index']);

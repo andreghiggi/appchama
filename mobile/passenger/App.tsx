@@ -171,7 +171,7 @@ function MainApp() {
       </Tab.Screen>
       <Tab.Screen name="Corridas" component={HistoryScreen} />
       <Tab.Screen name="Ajuda" options={{ title: 'Ajuda e suporte', tabBarBadge: ajudaNova > 0 ? ajudaNova : undefined }}>
-        {() => <SuporteScreen papel="passenger" />}
+        {() => <SuporteScreen papel="passenger" onContaExcluida={logout} />}
       </Tab.Screen>
       <Tab.Screen name="Sair" listeners={{ tabPress: (e) => { e.preventDefault(); logout(); } }}>
         {() => null}

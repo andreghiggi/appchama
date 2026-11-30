@@ -38,6 +38,8 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
+  deleteAccount: () => request<{ message: string }>('/account', { method: 'DELETE', body: JSON.stringify({ confirm: 'EXCLUIR' }) }),
+
   sendOtp: (phone: string, intent?: 'register' | 'login') =>
     request<{ message: string; debug_code?: string; user_exists?: boolean }>('/auth/otp/send', {
       method: 'POST',

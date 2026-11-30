@@ -18,6 +18,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from './api';
 import { useBrand, whatsappUrl } from './brand';
+import { ExcluirConta } from './ExcluirConta';
 import { rideStatusLabel } from './labels';
 import { theme } from './theme';
 import type { Ride, SupportTicket } from './types';
@@ -26,6 +27,8 @@ type Props = {
   papel: 'passenger' | 'driver';
   /** Quando a tela abre por cima de tudo (motorista), mostra "Voltar". No passageiro ela é uma aba. */
   onBack?: () => void;
+  /** Chamado depois que o usuário exclui a própria conta (sai do app). */
+  onContaExcluida: () => void | Promise<void>;
 };
 
 type Modo = { tipo: 'lista' } | { tipo: 'novo' } | { tipo: 'conversa'; id: string };
@@ -64,7 +67,7 @@ function corStatus(s: string): { fundo: string; texto: string } {
 }
 
 /** Ajuda e suporte: contatos da marca + chamados com conversa com a equipe. Serve para passageiro e motorista. */
-export default function SuporteScreen({ papel, onBack }: Props) {
+export default function SuporteScreen({ papel, onBack, onContaExcluida }: Props) {
   const insets = useSafeAreaInsets();
   const [modo, setModo] = useState<Modo>({ tipo: 'lista' });
   const comTopo = Boolean(onBack);
@@ -93,7 +96,7 @@ export default function SuporteScreen({ papel, onBack }: Props) {
         </Pressable>
       ) : null}
       {modo.tipo === 'lista' ? (
-        <Lista papel={papel} onNovo={() => setModo({ tipo: 'novo' })} onAbrir={(id) => setModo({ tipo: 'conversa', id })} />
+        <Lista papel={papel} onContaExcluida={onContaExcluida} onNovo={() => setModo({ tipo: 'novo' })} onAbrir={(id) => setModo({ tipo: 'conversa', id })} />
       ) : null}
       {modo.tipo === 'novo' ? (
         <Novo papel={papel} onCancelar={() => setModo({ tipo: 'lista' })} onCriado={(id) => setModo({ tipo: 'conversa', id })} />
@@ -103,7 +106,7 @@ export default function SuporteScreen({ papel, onBack }: Props) {
   );
 }
 
-function Lista({ papel, onNovo, onAbrir }: { papel: 'passenger' | 'driver'; onNovo: () => void; onAbrir: (id: string) => void }) {
+function Lista({ papel, onNovo, onAbrir, onContaExcluida }: { papel: 'passenger' | 'driver'; onNovo: () => void; onAbrir: (id: string) => void; onContaExcluida: Props['onContaExcluida'] }) {
   const brand = useBrand();
   const [chamados, setChamados] = useState<SupportTicket[]>([]);
   const [carregando, setCarregando] = useState(true);
@@ -143,6 +146,7 @@ function Lista({ papel, onNovo, onAbrir }: { papel: 'passenger' | 'driver'; onNo
       data={chamados}
       keyExtractor={(c) => c.id}
       refreshControl={<RefreshControl refreshing={atualizando} onRefresh={() => void carregar(true)} />}
+      ListFooterComponent={<ExcluirConta onExcluida={onContaExcluida} />}
       ListHeaderComponent={
         <View>
           <Text style={styles.title}>Ajuda e suporte</Text>
