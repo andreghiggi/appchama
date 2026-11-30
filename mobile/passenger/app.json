@@ -35,18 +35,26 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Precisamos da sua localização para definir o ponto de embarque."
+          "locationWhenInUsePermission": "Precisamos da sua localização para definir o ponto de embarque.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false
         }
       ],
       [
         "expo-build-properties",
         {
           "android": {
-            "kotlinVersion": "1.9.25",
             "targetSdkVersion": 36
           }
         }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
       ]
-    ]
+    ],
+    "newArchEnabled": false
   }
 }

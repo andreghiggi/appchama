@@ -13,7 +13,10 @@
       "android": {
         "buildType": "app-bundle"
       },
-      "environment": "production"
+      "environment": "production",
+      "ios": {
+        "image": "latest"
+      }
     },
     "vaide55-teste": {
       "extends": "base",
@@ -46,12 +49,24 @@
         "buildType": "apk"
       },
       "environment": "preview"
+    },
+    "vaide55-ios-simulador": {
+      "extends": "vaide55",
+      "ios": {
+        "image": "latest",
+        "simulator": true
+      }
     }
   },
   "submit": {
     "producao": {
       "android": {
         "track": "internal"
+      }
+    },
+    "vaide55": {
+      "ios": {
+        "language": "pt-BR"
       }
     }
   }

@@ -52,6 +52,7 @@ function aplicar(config, app, appDir) {
   const icone = asset(slug, appDir, (marca.assets || {}).icone);
   const iconeAdaptativo = asset(slug, appDir, (marca.assets || {}).icone_adaptativo);
   const splash = asset(slug, appDir, (marca.assets || {}).splash);
+  const iconeIos = asset(slug, appDir, (marca.assets || {}).icone_ios);
 
   const apiBase = String(process.env.EXPO_PUBLIC_API_URL || `${(marca.api_url || '').replace(/\/+$/, '')}/api/v1`);
   const versaoCodigo = Number(process.env.APP_VERSION_CODE || dadosApp.versao_codigo || 1);
@@ -89,7 +90,20 @@ function aplicar(config, app, appDir) {
       ...(splash ? { image: splash, resizeMode: 'contain' } : {}),
       backgroundColor: fundo,
     },
-    ios: { ...(config.ios || {}), bundleIdentifier: pacote },
+    ios: {
+      ...(config.ios || {}),
+      bundleIdentifier: pacote,
+      buildNumber: String(process.env.APP_BUILD_IOS || dadosApp.build_ios || 1),
+      supportsTablet: false,
+      ...(iconeIos ? { icon: iconeIos } : {}),
+      infoPlist: {
+        ...((config.ios || {}).infoPlist || {}),
+        CFBundleDevelopmentRegion: 'pt_BR',
+        CFBundleAllowMixedLocalizations: true,
+        // só criptografia padrão (HTTPS): dispensa o questionário de exportação a cada envio
+        ITSAppUsesNonExemptEncryption: false,
+      },
+    },
     android,
     web: { ...(config.web || {}), name: nome },
     extra: {
