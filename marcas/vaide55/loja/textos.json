@@ -1,0 +1,14 @@
+{
+  "com.vaide55.passageiro": {
+    "pasta": "passageiro",
+    "title": "Vai de 55",
+    "shortDescription": "Peça sua corrida em Encantado e região. Viu passar? Só chamar!",
+    "fullDescription": "Vai de 55 é o app para pedir corrida em Encantado e região. Viu passar? Só chamar!\n\nCOMO FUNCIONA\n1. Entre com o seu celular e confirme o código recebido por SMS.\n2. Informe para onde quer ir.\n3. Veja o valor antes de pedir.\n4. Acompanhe no mapa o motorista chegando.\n5. Pague e avalie a corrida.\n\nO QUE VOCÊ ENCONTRA NO APP\n• Valor da corrida mostrado antes de confirmar\n• Nome, nota, veículo e placa do motorista\n• Posição do motorista em tempo real\n• Pagamento por Pix, cartão ou direto ao motorista\n• Aviso no celular quando o motorista aceita e quando chega\n• Histórico das suas corridas\n• Ajuda e suporte dentro do app\n\nPARA USAR\nÉ preciso ter o GPS ligado, internet e estar dentro da área de atendimento. A disponibilidade de motoristas varia conforme o horário e a cidade.\n\nVocê pode excluir a sua conta a qualquer momento, dentro do app (aba Ajuda) ou pelo site vaide55.com.br/excluir-conta."
+  },
+  "com.vaide55.motorista": {
+    "pasta": "motorista",
+    "title": "Vai de 55 Motorista",
+    "shortDescription": "App para motoristas Vai de 55: receba corridas em Encantado e região.",
+    "fullDescription": "Vai de 55 Motorista é o aplicativo de quem dirige com a Vai de 55 em Encantado e região.\n\nCOMO COMEÇAR\n1. Cadastre-se com os seus dados, a CNH e o veículo.\n2. Aguarde a análise e a aprovação da equipe.\n3. Fique online e receba as corridas.\n\nO QUE VOCÊ ENCONTRA NO APP\n• Ofertas de corrida com embarque, destino e valor antes de aceitar\n• Som e vibração para não perder um chamado\n• Mapa e passo a passo da corrida: cheguei, iniciar e finalizar\n• Próxima corrida antes de terminar a atual, quando o embarque é perto do destino\n• Pedido de adicional por parada ou espera, com a concordância do passageiro\n• Carteira com ganhos, crédito, recarga por Pix e saque\n• Histórico de corridas\n• Ajuda e suporte dentro do app\n\nLOCALIZAÇÃO EM SEGUNDO PLANO\nEnquanto você estiver online, o app usa a sua localização mesmo com a tela bloqueada ou o app minimizado, para enviar corridas próximas e mostrar ao passageiro onde você está. Ao ficar offline, a coleta para. Uma notificação fixa mostra quando você está online.\n\nO cadastro passa por aprovação. Você pode excluir a sua conta dentro do app ou pelo site vaide55.com.br/excluir-conta."
+  }
+}
