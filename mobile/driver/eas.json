@@ -14,9 +14,7 @@
         "buildType": "app-bundle"
       },
       "environment": "production",
-      "ios": {
-        "image": "latest"
-      }
+      "ios": {}
     },
     "vaide55-teste": {
       "extends": "base",
@@ -53,7 +51,6 @@
     "vaide55-ios-simulador": {
       "extends": "vaide55",
       "ios": {
-        "image": "latest",
         "simulator": true
       }
     }
