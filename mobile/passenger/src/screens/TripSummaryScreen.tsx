@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import DriverCard from '../../../shared/DriverCard';
 import { formatBrl } from '../../../shared/fare';
 import { theme } from '../../../shared/theme';
@@ -15,7 +15,7 @@ export default function TripSummaryScreen({ ride, onConfirm }: Props) {
   const distance = ride.distance_km != null ? `${Number(ride.distance_km).toFixed(1).replace('.', ',')} km` : '—';
 
   return (
-    <View style={styles.container}>
+    <ScrollView style={styles.fundo} contentContainerStyle={styles.container}>
       <Text style={styles.title}>Corrida concluída</Text>
       <Text style={styles.subtitle}>Confira o resumo antes de avaliar</Text>
 
@@ -44,12 +44,14 @@ export default function TripSummaryScreen({ ride, onConfirm }: Props) {
       <Pressable style={styles.button} onPress={onConfirm}>
         <Text style={styles.buttonText}>Confirmar e avaliar</Text>
       </Pressable>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.bg, padding: 24, justifyContent: 'center' },
+  fundo: { flex: 1, backgroundColor: theme.bg },
+  // com rolagem: em celular pequeno, letra grande ou teclado aberto nada fica cortado
+  container: { flexGrow: 1, padding: 24, justifyContent: 'center' },
   title: { fontSize: 24, fontWeight: '700', color: theme.ink, marginBottom: 4 },
   subtitle: { fontSize: 14, color: theme.textSecondary, marginBottom: 24 },
   amountBox: {

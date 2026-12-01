@@ -389,7 +389,7 @@ export default function LoginScreen() {
           </Pressable>
           {mode === 'login' ? (
             <Pressable style={styles.linkBtn} onPress={sendOtp} disabled={loading}>
-              <Text style={styles.linkBtnText}>Primeiro acesso ou esqueci a senha: entrar com código por SMS</Text>
+              <Text style={styles.linkBtnText}>Esqueci minha senha / primeiro acesso</Text>
             </Pressable>
           ) : null}
         </>

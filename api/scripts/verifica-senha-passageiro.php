@@ -48,6 +48,36 @@ try {
     [$s] = $chama('PUT', '/api/v1/auth/password', ['password' => 'segredo1', 'password_confirmation' => 'segredo1'], $tm);
     $check('motorista nao troca senha por esta rota', $s === 403);
 
+    echo "== Esqueci a senha\n";
+    config(['services.sms.provider' => 'log', 'services.sms.expose_debug_code' => false, 'services.otp.test_accounts' => '']);
+    $limpa();
+    $cidade = \App\Models\City::withoutGlobalScopes()->where('tenant_id', $vai->id)->firstOrFail();
+    $perfil = \App\Models\Driver::withoutGlobalScopes()->forceCreate(['tenant_id' => $vai->id, 'user_id' => $m->id, 'city_id' => $cidade->id, 'registration_source' => 'app']);
+    $ultimo = fn () => (string) \App\Models\OtpCode::query()->where('tenant_id', $vai->id)->where('phone', '51911110002')->latest()->value('code');
+    $troca = fn (string $cod, string $senha, string $papel = 'driver') => $chama('POST', '/api/v1/auth/password/reset', ['phone' => '51911110002', 'code' => $cod, 'role' => $papel, 'password' => $senha, 'password_confirmation' => $senha, 'tenant_slug' => 'vaide55']);
+    [$s, $j] = $chama('POST', '/api/v1/auth/otp/send', ['phone' => '51911110002', 'tenant_slug' => 'vaide55', 'intent' => 'login', 'role' => 'driver']);
+    $check('motorista pede o codigo para redefinir', $s === 200 && $j['user_exists'] === true && $ultimo() !== '');
+    $cod = $ultimo();
+    [$s] = $troca($cod === '000000' ? '111111' : '000000', 'novaSenha1');
+    $check('codigo errado nao troca a senha', $s === 422);
+    [$s] = $troca($cod, '123');
+    $check('senha nova curta e recusada', $s === 422);
+    [$s] = $troca($cod, 'novaSenha1', 'passenger');
+    $check('perfil sem conta com este telefone e recusado', $s === 422);
+    $antigo = $m->createToken('aparelho-antigo')->plainTextToken;
+    [$s, $j] = $troca($cod, 'novaSenha1');
+    $check('motorista redefine a senha e ja entra', $s === 200 && ! empty($j['token']) && ($j['user']['role'] ?? '') === 'driver' && ! isset($j['user']['password']));
+    $check('sessoes antigas encerradas', $m->tokens()->count() === 1);
+    [$s] = $chama('POST', '/api/v1/auth/driver/login', ['phone' => '51911110002', 'password' => 'novaSenha1', 'tenant_slug' => 'vaide55']);
+    $check('motorista entra com a senha nova', $s === 200);
+    [$s] = $troca($cod, 'outraSenha1');
+    $check('o mesmo codigo nao serve duas vezes', $s === 422 || $s === 404);
+    $perfil->forceFill(['registration_source' => 'admin'])->save();
+    [$s, $j] = $troca($cod, 'outraSenha1');
+    $check('cadastro feito pelo administrador continua entrando por codigo', $s === 422 && str_contains($j['message'] ?? '', 'administrador'));
+    $perfil->delete();
+    \App\Models\OtpCode::query()->where('tenant_id', $vai->id)->where('phone', '51911110002')->delete();
+
     echo "== Mesmo telefone nos dois perfis\n";
     config(['services.sms.provider' => 'log', 'services.sms.expose_debug_code' => false, 'services.otp.test_accounts' => '']);
     $limpa();

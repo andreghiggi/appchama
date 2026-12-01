@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -188,6 +189,8 @@ export default function RideScreen({ ride: initial, onFinish, onCompleted, onAwa
 
       <View style={styles.sheet}>
         <View style={styles.handle} />
+        {/* rola quando não couber (tela pequena ou letra grande), sem engolir o mapa */}
+        <ScrollView style={styles.sheetRolagem} contentContainerStyle={styles.sheetConteudo}>
 
         {ride.status === 'in_progress' ? <AdicionaisPassageiro rideId={ride.id} ativo /> : null}
 
@@ -278,6 +281,7 @@ export default function RideScreen({ ride: initial, onFinish, onCompleted, onAwa
             )}
           </Pressable>
         )}
+        </ScrollView>
       </View>
     </View>
   );
@@ -305,13 +309,16 @@ const styles = StyleSheet.create({
     backgroundColor: theme.paper,
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
-    padding: 20,
-    paddingBottom: 24,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    maxHeight: '72%',
     shadowColor: '#000',
     shadowOpacity: 0.08,
     shadowRadius: 12,
     elevation: 8,
   },
+  sheetRolagem: { flexGrow: 0, flexShrink: 1 },
+  sheetConteudo: { paddingBottom: 20 },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: '#D4D4D4', marginBottom: 12 },
   statusSpinner: { marginRight: 8 },
   headRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -17,10 +18,11 @@ import {
   type DriverLoginMode,
 } from '../lib/driverStorage';
 import RegisterScreen from './RegisterScreen';
+import ResetPasswordScreen from './ResetPasswordScreen';
 
 export default function LoginScreen() {
   const { login } = useAuth();
-  const [screen, setScreen] = useState<'login' | 'register'>('login');
+  const [screen, setScreen] = useState<'login' | 'register' | 'reset'>('login');
   const [loginMode, setLoginMode] = useState<DriverLoginMode>('password');
   const [phone, setPhone] = useState('');
   const [secret, setSecret] = useState('');
@@ -80,12 +82,31 @@ export default function LoginScreen() {
     return <RegisterScreen onBack={() => setScreen('login')} />;
   }
 
+  if (screen === 'reset') {
+    return (
+      <ResetPasswordScreen
+        telefoneInicial={phone}
+        onBack={() => setScreen('login')}
+        onDone={async (token, user, telefone, senha) => {
+          // "lembrar meus dados" passa a guardar a senha nova
+          if (remember) {
+            await storage.setItem(DRIVER_STORAGE_KEYS.remember, '1');
+            await storage.setItem(DRIVER_STORAGE_KEYS.phone, telefone);
+            await storage.setItem(DRIVER_STORAGE_KEYS.loginMode, 'password');
+            await storage.setItem(DRIVER_STORAGE_KEYS.secret, senha);
+          }
+          await login(token, user);
+        }}
+      />
+    );
+  }
+
   const canSubmit =
     phone.trim().length >= 10 &&
     (loginMode === 'password' ? secret.length >= 6 : secret.trim().length >= 6);
 
   return (
-    <View style={styles.container}>
+    <ScrollView style={styles.fundo} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <BrandHeader title={APP_NAME} dark />
       <Text style={styles.subtitle}>
         {loginMode === 'password'
@@ -150,18 +171,25 @@ export default function LoginScreen() {
         )}
       </Pressable>
 
+      {loginMode === 'password' ? (
+        <Pressable style={styles.esqueci} onPress={() => setScreen('reset')} hitSlop={8}>
+          <Text style={styles.esqueciTexto}>Esqueci minha senha</Text>
+        </Pressable>
+      ) : null}
+
       <Pressable style={styles.linkBtn} onPress={() => setScreen('register')}>
         <Text style={styles.linkText}>Ainda não tenho conta — criar cadastro</Text>
       </Pressable>
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <BrandFooter dark />
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.ink, padding: 24, justifyContent: 'center' },
+  fundo: { flex: 1, backgroundColor: theme.ink },
+  container: { flexGrow: 1, backgroundColor: theme.ink, padding: 24, justifyContent: 'center' },
   title: { fontSize: 24, fontWeight: '700', color: '#fff', marginBottom: 8 },
   subtitle: { fontSize: 14, color: theme.mintBg, lineHeight: 20, marginBottom: 20 },
   modeRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
@@ -173,6 +201,8 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     alignItems: 'center',
   },
+  esqueci: { alignItems: 'center', paddingVertical: 12 },
+  esqueciTexto: { color: '#fff', fontWeight: '700', textDecorationLine: 'underline' },
   modeBtnActive: { backgroundColor: theme.amber, borderColor: theme.amber },
   modeBtnText: { color: theme.mintBg, fontSize: 13, fontWeight: '600' },
   modeBtnTextActive: { color: theme.ink },
