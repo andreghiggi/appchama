@@ -280,6 +280,9 @@ export default function ActiveRideScreen({ rideId, onDone, nextRide }: Props) {
           <View style={styles.valorBox}>
             <Text style={styles.valorLabel}>Valor</Text>
             <Text style={styles.valor}>{formatBrl(valorCorrida)}</Text>
+            {ride.driver_net_amount != null ? (
+              <Text style={styles.valorLabel}>Sua parte {formatBrl(Number(ride.driver_net_amount))}</Text>
+            ) : null}
           </View>
         </View>
 

@@ -264,7 +264,7 @@ const styles = StyleSheet.create({
     padding: 16,
     alignItems: 'center',
   },
-  methodBtnText: { fontWeight: '700', color: theme.ink, fontSize: 16 },
+  methodBtnText: { fontWeight: '700', color: theme.ink, fontSize: 16, textAlign: 'center' },
   methodBtnDisabled: { opacity: 0.5 },
   pixBox: { marginTop: 24, alignItems: 'center' },
   pixTitle: { fontWeight: '600', color: theme.ink, marginBottom: 12 },

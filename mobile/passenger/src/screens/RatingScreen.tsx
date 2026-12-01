@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { api } from '../../../shared/api';
 import { formatBrl } from '../../../shared/fare';
 import { theme } from '../../../shared/theme';
@@ -25,7 +25,7 @@ export default function RatingScreen({ ride, onDone }: Props) {
   };
 
   return (
-    <View style={styles.container}>
+    <ScrollView style={styles.fundo} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <Text style={styles.title}>Como foi a corrida?</Text>
       <Text style={styles.fareLine}>
         Valor pago: {formatBrl(Number(ride.final_fare ?? ride.estimated_fare ?? 0))}
@@ -49,12 +49,14 @@ export default function RatingScreen({ ride, onDone }: Props) {
       <Pressable style={styles.skip} onPress={onDone} hitSlop={8}>
         <Text style={styles.skipText}>Agora não</Text>
       </Pressable>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.bg, padding: 24, justifyContent: 'center' },
+  fundo: { flex: 1, backgroundColor: theme.bg },
+  // com rolagem: em celular pequeno, letra grande ou teclado aberto nada fica cortado
+  container: { flexGrow: 1, padding: 24, justifyContent: 'center' },
   title: { fontSize: 22, fontWeight: '700', color: theme.ink, marginBottom: 8 },
   fareLine: { fontSize: 15, color: theme.textSecondary, marginBottom: 16 },
   stars: { flexDirection: 'row', gap: 8, marginBottom: 16 },

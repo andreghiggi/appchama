@@ -33,7 +33,7 @@ function driverNeedsApproval(user: User): boolean {
 }
 
 function MainApp() {
-  const { user, loading } = useAuth();
+  const { user, loading, logout } = useAuth();
 
   // Registra o aparelho para receber notificações (nova corrida, motorista chegou, cancelamento...).
   useEffect(() => {
@@ -120,15 +120,27 @@ function MainApp() {
   }
 
   if (showWallet) {
-    return <WalletScreen onBack={() => setShowWallet(false)} />;
+    return (
+      <TelaSegura>
+        <WalletScreen onBack={() => setShowWallet(false)} />
+      </TelaSegura>
+    );
   }
 
   if (showHistory) {
-    return <HistoryScreen onBack={() => setShowHistory(false)} />;
+    return (
+      <TelaSegura>
+        <HistoryScreen onBack={() => setShowHistory(false)} />
+      </TelaSegura>
+    );
   }
 
   if (showSupport) {
-    return <SuporteScreen papel="driver" onBack={() => setShowSupport(false)} />;
+    return (
+      <TelaSegura>
+        <SuporteScreen papel="driver" onBack={() => setShowSupport(false)} onContaExcluida={async () => { setShowSupport(false); await logout(); }} />
+      </TelaSegura>
+    );
   }
 
   if (offer) {
@@ -173,6 +185,7 @@ function MainApp() {
         onOpenWallet={() => setShowWallet(true)}
         onOpenHistory={() => setShowHistory(true)}
         onOpenSupport={() => setShowSupport(true)}
+        onOpenRide={setActiveRideId}
       />
     </TelaSegura>
   );

@@ -27,9 +27,11 @@ class AuthController extends Controller
             'phone' => 'required|string|max:20',
             'tenant_slug' => 'required|string',
             'intent' => 'nullable|in:register,login',
+            // perfil de quem pede (o mesmo telefone pode ser passageiro e motorista)
+            'role' => 'nullable|in:passenger,driver',
         ]);
 
-        $existe = $this->otpService->phoneExists($data['phone'], $data['tenant_slug']);
+        $existe = $this->otpService->phoneExists($data['phone'], $data['tenant_slug'], $data['role'] ?? 'passenger');
 
         // O app vai recusar (cadastro de quem ja tem conta, ou entrada de quem nao tem): nao gasta SMS.
         $intencao = $data['intent'] ?? null;
@@ -126,7 +128,7 @@ class AuthController extends Controller
         $user = $contas->firstWhere('role', 'passenger');
 
         abort_if(! $user && $contas->contains('role', 'driver'), 422, 'Este telefone ainda não tem conta de passageiro. Toque em "Criar conta".');
-        abort_if($user && $user->isPassenger() && blank($user->password), 422, 'Você ainda não criou uma senha. Toque em "Entrar com código por SMS".');
+        abort_if($user && $user->isPassenger() && blank($user->password), 422, 'Você ainda não criou uma senha. Toque em "Esqueci minha senha / primeiro acesso" para receber o código por SMS.');
         abort_unless($user && $user->isPassenger() && Hash::check($data['password'], (string) $user->password), 422, 'Telefone ou senha incorretos.');
         abort_if($user->status === 'blocked', 403, 'Conta bloqueada. Fale com o suporte.');
 
@@ -150,6 +152,44 @@ class AuthController extends Controller
         $user->update(['password' => $data['password']]);
 
         return response()->json(['message' => 'Senha salva.']);
+    }
+
+    /** Esqueci a senha: confirma o telefone pelo codigo do SMS, grava a senha nova e ja entra. */
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $data = $request->validate(
+            [
+                'phone' => 'required|string|max:20',
+                'code' => 'required|string|size:6',
+                'tenant_slug' => 'required|string',
+                'role' => 'required|in:passenger,driver',
+                'password' => ['required', 'confirmed', Password::min(6)],
+            ],
+            ['password.min' => 'A senha precisa ter pelo menos 6 caracteres.', 'password.confirmed' => 'As senhas não conferem.'],
+        );
+
+        $tenant = Tenant::query()->where('slug', $data['tenant_slug'])->firstOrFail();
+        $user = User::query()->where('tenant_id', $tenant->id)->where('phone', $data['phone'])->where('role', $data['role'])->with('driver')->first();
+
+        // tudo conferido ANTES do codigo, para nao gasta-lo a toa
+        abort_unless($user, 422, 'Não encontramos uma conta com este telefone.');
+        abort_if($user->status === 'blocked', 403, 'Conta bloqueada. Fale com o suporte.');
+        abort_if(
+            $user->role === 'driver' && $user->driver?->registration_source !== 'app',
+            422,
+            'Este cadastro foi feito pelo administrador. Use o código de cadastro para entrar.',
+        );
+
+        $this->otpService->verify($data['phone'], $data['code'], $data['tenant_slug'], null, $data['role']);
+
+        $user->update(['password' => $data['password']]);
+        // quem estava com a senha antiga em outro aparelho precisa entrar de novo
+        $user->tokens()->delete();
+
+        return response()->json([
+            'token' => $user->createToken('mobile')->plainTextToken,
+            'user' => $user,
+        ]);
     }
 
     public function driverRegister(Request $request): JsonResponse

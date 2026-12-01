@@ -22,6 +22,7 @@ Route::prefix('v1')->middleware(['tenant'])->group(function () {
     Route::post('/auth/otp/verify', [AuthController::class, 'verifyOtp'])->middleware('throttle:otp-verify');
     Route::post('/auth/passenger/login', [AuthController::class, 'passengerLogin'])->middleware('throttle:otp-verify');
     Route::post('/auth/driver/login', [AuthController::class, 'driverLogin']);
+    Route::post('/auth/password/reset', [AuthController::class, 'resetPassword'])->middleware('throttle:otp-verify');
     Route::post('/auth/driver/register', [AuthController::class, 'driverRegister']);
     Route::get('/cities', [CityController::class, 'index']);
     Route::get('/cities/nearby', [CityController::class, 'nearby']);
@@ -34,6 +35,7 @@ Route::prefix('v1')->middleware(['tenant'])->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me', fn (Request $request) => $request->user()->load('driver.vehicles'));
         Route::put('/profile', [ProfileController::class, 'update']);
+        Route::delete('/account', [\App\Http\Controllers\Api\AccountController::class, 'destroy'])->middleware('throttle:5,1');
         Route::put('/auth/password', [AuthController::class, 'setPassword'])->middleware('throttle:10,1');
 
         Route::get('/rides', [RideController::class, 'index']);

@@ -44,8 +44,8 @@ export async function iniciarLocalizacaoSegundoPlano(): Promise<boolean> {
       // A tela de permissão é do Android (não dá para pôr botão nela): explica antes o que escolher e como voltar.
       const seguir = await new Promise<boolean>((resolve) => {
         Alert.alert(
-          'Localização com a tela bloqueada',
-          'Para receber corridas com o app minimizado ou a tela bloqueada, na próxima tela escolha "Permitir o tempo todo".\n\nDepois, toque na seta ← no topo da tela (ou no botão voltar do celular) para voltar ao app.',
+          'Localização em segundo plano',
+          'O Vai de 55 Motorista coleta a sua localização para enviar corridas próximas e mostrar ao passageiro onde você está, mesmo com o app fechado ou a tela bloqueada, enquanto você estiver online. Ao ficar offline, a coleta para.\n\nNa próxima tela escolha "Permitir o tempo todo" e depois volte ao app.',
           [
             { text: 'Agora não', style: 'cancel', onPress: () => resolve(false) },
             { text: 'Continuar', onPress: () => resolve(true) },

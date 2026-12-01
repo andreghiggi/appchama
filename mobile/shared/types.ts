@@ -77,6 +77,8 @@ export type Ride = {
   trip_duration_min?: ApiNumber | null;
   route_phase?: string;
   route_coordinates?: Array<{ latitude: ApiNumber; longitude: ApiNumber }>;
+  /** Oferta ao motorista: trajeto do embarque ao destino. */
+  trip_route_coordinates?: Array<{ latitude: ApiNumber; longitude: ApiNumber }>;
 };
 
 export type City = {

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, View } from 'react-native';
+import { ActivityIndicator, Image, ImageSourcePropType, Platform, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -25,6 +25,14 @@ import { registrarPush } from '../shared/push';
 
 const Tab = createBottomTabNavigator();
 const queryClient = new QueryClient();
+
+// Imagens (e não fonte de ícones): a fonte não carrega no app instalado e o menu ficava sem desenho.
+const ICONES_ABAS: Record<string, ImageSourcePropType> = {
+  'Início': require('./assets/abas/inicio.png'),
+  Corridas: require('./assets/abas/corridas.png'),
+  Ajuda: require('./assets/abas/ajuda.png'),
+  Sair: require('./assets/abas/sair.png'),
+};
 
 function MainApp() {
   const { user, loading, logout } = useAuth();
@@ -160,18 +168,21 @@ function MainApp() {
 
   return (
     <Tab.Navigator
-      screenOptions={{
+      screenOptions={({ route }) => ({
+        tabBarIcon: ({ color }) => <Image source={ICONES_ABAS[route.name]} style={{ width: 24, height: 24, tintColor: color }} />,
         headerStyle: { backgroundColor: theme.ink },
         headerTintColor: '#fff',
         tabBarActiveTintColor: theme.ink,
-      }}
+        // com o teclado aberto o menu some, para sobrar espaço para a lista e os campos
+        tabBarHideOnKeyboard: true,
+      })}
     >
-      <Tab.Screen name="Início" options={{ title: `Olá, ${user.name.split(' ')[0]}` }}>
+      <Tab.Screen name="Início" options={{ title: `Olá, ${user.name.split(' ')[0]}`, tabBarLabel: 'Início' }}>
         {() => <HomeScreen onRideActive={setActiveRide} />}
       </Tab.Screen>
       <Tab.Screen name="Corridas" component={HistoryScreen} />
-      <Tab.Screen name="Ajuda" options={{ title: 'Ajuda e suporte', tabBarBadge: ajudaNova > 0 ? ajudaNova : undefined }}>
-        {() => <SuporteScreen papel="passenger" />}
+      <Tab.Screen name="Ajuda" options={{ title: 'Ajuda e suporte', tabBarLabel: 'Ajuda', tabBarBadge: ajudaNova > 0 ? ajudaNova : undefined }}>
+        {() => <SuporteScreen papel="passenger" onContaExcluida={logout} />}
       </Tab.Screen>
       <Tab.Screen name="Sair" listeners={{ tabPress: (e) => { e.preventDefault(); logout(); } }}>
         {() => null}
