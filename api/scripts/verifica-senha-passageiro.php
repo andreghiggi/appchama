@@ -80,6 +80,7 @@ try {
     $check('cadastro feito pelo administrador continua entrando por codigo', $s === 422 && str_contains($j['message'] ?? '', 'administrador'));
     $perfil->delete();
     \App\Models\OtpCode::query()->where('tenant_id', $vai->id)->where('phone', '51911110002')->delete();
+    $limpa(); // nao deixar o limite de tentativas valendo para os testes seguintes
 
     echo "== Mesmo telefone nos dois perfis\n";
     config(['services.sms.provider' => 'log', 'services.sms.expose_debug_code' => false, 'services.otp.test_accounts' => '']);
