@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
   fundo: { flex: 1, backgroundColor: theme.ink },
   container: { flexGrow: 1, justifyContent: 'center', padding: 24 },
   voltar: { alignSelf: 'flex-start', paddingVertical: 8, marginBottom: 8 },
-  link: { color: '#fff', fontWeight: '700' },
+  link: { color: '#fff', fontWeight: '700', textAlign: 'center' },
   titulo: { color: '#fff', fontSize: 24, fontWeight: '800', marginBottom: 8 },
   texto: { color: '#E6E8EB', lineHeight: 20, marginBottom: 16 },
   input: { backgroundColor: '#fff', borderRadius: 12, padding: 14, marginBottom: 12, color: theme.text },
