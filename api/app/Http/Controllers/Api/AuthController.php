@@ -128,7 +128,7 @@ class AuthController extends Controller
         $user = $contas->firstWhere('role', 'passenger');
 
         abort_if(! $user && $contas->contains('role', 'driver'), 422, 'Este telefone ainda não tem conta de passageiro. Toque em "Criar conta".');
-        abort_if($user && $user->isPassenger() && blank($user->password), 422, 'Você ainda não criou uma senha. Toque em "Esqueci minha senha / primeiro acesso".');
+        abort_if($user && $user->isPassenger() && blank($user->password), 422, 'Você ainda não criou uma senha. Toque em "Esqueci minha senha / primeiro acesso" para receber o código por SMS.');
         abort_unless($user && $user->isPassenger() && Hash::check($data['password'], (string) $user->password), 422, 'Telefone ou senha incorretos.');
         abort_if($user->status === 'blocked', 403, 'Conta bloqueada. Fale com o suporte.');
 
