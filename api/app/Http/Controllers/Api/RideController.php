@@ -137,11 +137,17 @@ class RideController extends Controller
             ->where('requested_at', '>=', now()->subHours(6));
 
         if ($user->isDriver()) {
-            // Motorista não retoma tela de pagamento após recarregar — só corrida em andamento.
+            // Pagamento pelo app termina sozinho, então não volta à tela. Pagamento direto só termina com a
+            // confirmação do motorista: se ele saiu da tela (ou fechou o app), a corrida precisa voltar.
             $query->where('driver_id', $user->id)
-                ->whereIn('status', ['accepted', 'driver_arrived', 'in_progress'])
-                // com corrida encadeada, a que está em andamento vem primeiro
-                ->orderByRaw("case status when 'in_progress' then 0 when 'driver_arrived' then 1 else 2 end");
+                ->where(function ($q): void {
+                    $q->whereIn('status', ['accepted', 'driver_arrived', 'in_progress'])
+                        ->orWhere(function ($direto): void {
+                            $direto->where('status', 'awaiting_payment')->where('payment_method', 'direct_driver');
+                        });
+                })
+                // com corrida encadeada, a que está em andamento vem primeiro e a que falta confirmar por último
+                ->orderByRaw("case status when 'in_progress' then 0 when 'driver_arrived' then 1 when 'accepted' then 2 else 3 end");
         } else {
             $query->where('passenger_id', $user->id)
                 ->where(function ($q): void {
