@@ -55,7 +55,7 @@ try {
         'tenant_id' => $vai->id, 'name' => 'Cidade Teste Senha', 'state' => 'RS', 'active' => true, 'rides_enabled' => true, 'driver_signup_enabled' => true,
         'departure_address' => 'Centro', 'departure_lat' => -29.2356, 'departure_lng' => -51.8711,
         'base_fare' => 12, 'price_per_km' => 0.9, 'price_per_min' => 0.5, 'min_fare' => 8]);
-    $perfil = \App\Models\Driver::withoutGlobalScopes()->forceCreate(['tenant_id' => $vai->id, 'user_id' => $m->id, 'city_id' => $cidade->id, 'registration_source' => 'app']);
+    $perfil = \App\Models\Driver::withoutGlobalScopes()->forceCreate(['tenant_id' => $vai->id, 'user_id' => $m->id, 'city_id' => $cidade->id, 'registration_source' => 'app', 'cnh_number' => '12345678900', 'cnh_expiry' => '2030-01-01']);
     $ultimo = fn () => (string) \App\Models\OtpCode::query()->where('tenant_id', $vai->id)->where('phone', '51911110002')->latest()->value('code');
     $troca = fn (string $cod, string $senha, string $papel = 'driver') => $chama('POST', '/api/v1/auth/password/reset', ['phone' => '51911110002', 'code' => $cod, 'role' => $papel, 'password' => $senha, 'password_confirmation' => $senha, 'tenant_slug' => 'vaide55']);
     [$s, $j] = $chama('POST', '/api/v1/auth/otp/send', ['phone' => '51911110002', 'tenant_slug' => 'vaide55', 'intent' => 'login', 'role' => 'driver']);
