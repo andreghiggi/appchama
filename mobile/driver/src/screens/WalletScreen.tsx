@@ -1,4 +1,3 @@
-import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -13,7 +12,6 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../../../shared/api';
 import { formatBrl } from '../../../shared/fare';
 import { theme } from '../../../shared/theme';
@@ -24,9 +22,18 @@ type Props = {
 };
 
 const PIX_TYPES = ['CPF', 'CNPJ', 'EMAIL', 'PHONE', 'EVP'] as const;
+const NOME_TIPO_PIX: Record<string, string> = { CPF: 'CPF', CNPJ: 'CNPJ', EMAIL: 'E-mail', PHONE: 'Celular', EVP: 'Aleatória' };
+const SITUACAO_SAQUE: Record<string, string> = {
+  pending: 'Pendente',
+  processing: 'Em processamento',
+  completed: 'Concluído',
+  paid: 'Pago',
+  failed: 'Não realizado',
+  canceled: 'Cancelado',
+  cancelled: 'Cancelado',
+};
 
 export default function WalletScreen({ onBack }: Props) {
-  const insets = useSafeAreaInsets();
   const [wallet, setWallet] = useState<{
     balance_available: number;
     prepaid_balance?: number;
@@ -177,8 +184,7 @@ export default function WalletScreen({ onBack }: Props) {
   }
 
   return (
-    <ScrollView contentContainerStyle={[styles.container, { paddingTop: 20 + insets.top }]}>
-      <StatusBar style="dark" />
+    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <Pressable onPress={onBack} style={styles.back} hitSlop={16}>
         <Text style={styles.backText}>← Voltar</Text>
       </Pressable>
@@ -228,7 +234,7 @@ export default function WalletScreen({ onBack }: Props) {
           {wallet?.needs_cpf ? (
             <TextInput
               style={styles.input}
-              placeholder="Seu CPF (somente números) - necessário uma vez"
+              placeholder="CPF (só números)"
               value={cpf}
               onChangeText={(v) => setCpf(v.replace(/\D/g, '').slice(0, 11))}
               keyboardType="number-pad"
@@ -262,7 +268,7 @@ export default function WalletScreen({ onBack }: Props) {
             style={[styles.typeChip, pixType === t && styles.typeChipActive]}
             onPress={() => setPixType(t)}
           >
-            <Text style={[styles.typeChipText, pixType === t && styles.typeChipTextActive]}>{t}</Text>
+            <Text style={[styles.typeChipText, pixType === t && styles.typeChipTextActive]}>{NOME_TIPO_PIX[t]}</Text>
           </Pressable>
         ))}
       </View>
@@ -296,7 +302,7 @@ export default function WalletScreen({ onBack }: Props) {
         withdrawals.map((w) => (
           <View key={w.id} style={styles.row}>
             <Text style={styles.rowAmount}>{formatBrl(Number(w.amount))}</Text>
-            <Text style={styles.rowStatus}>{w.status}</Text>
+            <Text style={styles.rowStatus}>{SITUACAO_SAQUE[w.status] ?? w.status}</Text>
           </View>
         ))
       )}

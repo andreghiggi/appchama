@@ -15,7 +15,6 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from './api';
 import { useBrand, whatsappUrl } from './brand';
 import { ExcluirConta } from './ExcluirConta';
@@ -68,7 +67,6 @@ function corStatus(s: string): { fundo: string; texto: string } {
 
 /** Ajuda e suporte: contatos da marca + chamados com conversa com a equipe. Serve para passageiro e motorista. */
 export default function SuporteScreen({ papel, onBack, onContaExcluida }: Props) {
-  const insets = useSafeAreaInsets();
   const [modo, setModo] = useState<Modo>({ tipo: 'lista' });
   const comTopo = Boolean(onBack);
 
@@ -89,7 +87,7 @@ export default function SuporteScreen({ papel, onBack, onContaExcluida }: Props)
   }, [modo.tipo, onBack]);
 
   return (
-    <View style={[styles.container, comTopo && { paddingTop: 16 + insets.top, paddingBottom: 16 + insets.bottom }]}>
+    <View style={[styles.container, comTopo && { paddingVertical: 12 }]}>
       {onBack && modo.tipo === 'lista' ? (
         <Pressable onPress={onBack} style={styles.back} hitSlop={16}>
           <Text style={styles.backText}>← Voltar</Text>

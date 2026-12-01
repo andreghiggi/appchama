@@ -120,24 +120,26 @@ function MainApp() {
   }
 
   if (showWallet) {
-    return <WalletScreen onBack={() => setShowWallet(false)} />;
+    return (
+      <TelaSegura>
+        <WalletScreen onBack={() => setShowWallet(false)} />
+      </TelaSegura>
+    );
   }
 
   if (showHistory) {
     return (
-      <>
-        <StatusBar style="dark" />
+      <TelaSegura>
         <HistoryScreen onBack={() => setShowHistory(false)} />
-      </>
+      </TelaSegura>
     );
   }
 
   if (showSupport) {
     return (
-      <>
-        <StatusBar style="dark" />
+      <TelaSegura>
         <SuporteScreen papel="driver" onBack={() => setShowSupport(false)} onContaExcluida={async () => { setShowSupport(false); await logout(); }} />
-      </>
+      </TelaSegura>
     );
   }
 
@@ -183,6 +185,7 @@ function MainApp() {
         onOpenWallet={() => setShowWallet(true)}
         onOpenHistory={() => setShowHistory(true)}
         onOpenSupport={() => setShowSupport(true)}
+        onOpenRide={setActiveRideId}
       />
     </TelaSegura>
   );
