@@ -51,7 +51,10 @@ try {
     echo "== Esqueci a senha\n";
     config(['services.sms.provider' => 'log', 'services.sms.expose_debug_code' => false, 'services.otp.test_accounts' => '']);
     $limpa();
-    $cidade = \App\Models\City::withoutGlobalScopes()->where('tenant_id', $vai->id)->firstOrFail();
+    $cidade = \App\Models\City::withoutGlobalScopes()->create([
+        'tenant_id' => $vai->id, 'name' => 'Cidade Teste Senha', 'state' => 'RS', 'active' => true, 'rides_enabled' => true, 'driver_signup_enabled' => true,
+        'departure_address' => 'Centro', 'departure_lat' => -29.2356, 'departure_lng' => -51.8711,
+        'base_fare' => 12, 'price_per_km' => 0.9, 'price_per_min' => 0.5, 'min_fare' => 8]);
     $perfil = \App\Models\Driver::withoutGlobalScopes()->forceCreate(['tenant_id' => $vai->id, 'user_id' => $m->id, 'city_id' => $cidade->id, 'registration_source' => 'app']);
     $ultimo = fn () => (string) \App\Models\OtpCode::query()->where('tenant_id', $vai->id)->where('phone', '51911110002')->latest()->value('code');
     $troca = fn (string $cod, string $senha, string $papel = 'driver') => $chama('POST', '/api/v1/auth/password/reset', ['phone' => '51911110002', 'code' => $cod, 'role' => $papel, 'password' => $senha, 'password_confirmation' => $senha, 'tenant_slug' => 'vaide55']);
