@@ -311,7 +311,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 22,
     paddingHorizontal: 20,
     paddingTop: 12,
-    maxHeight: '72%',
+    maxHeight: '80%',
     shadowColor: '#000',
     shadowOpacity: 0.08,
     shadowRadius: 12,
@@ -400,7 +400,7 @@ const styles = StyleSheet.create({
   addressText: { flex: 1, fontSize: 13, color: theme.textSecondary, lineHeight: 18 },
   meta: { fontSize: 13, color: theme.textSecondary, marginBottom: 6, lineHeight: 18 },
   fare: { fontSize: 15, color: theme.textSecondary, marginTop: 4 },
-  cancel: { marginTop: 18, alignItems: 'center', paddingVertical: 8 },
+  cancel: { marginTop: 8, alignItems: 'center', paddingVertical: 8 },
   cancelText: { color: theme.danger, fontWeight: '600', fontSize: 15 },
   retryBtn: {
     marginTop: 16,

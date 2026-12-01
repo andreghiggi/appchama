@@ -22,7 +22,7 @@ export default function TripSummaryScreen({ ride, onConfirm }: Props) {
       <View style={styles.amountBox}>
         <Text style={styles.amountLabel}>Valor da corrida</Text>
         <Text style={styles.amount}>{formatBrl(fare)}</Text>
-        <Text style={styles.paymentHint}>Pagamento confirmado no app</Text>
+        <Text style={styles.paymentHint}>{ride.payment_method === 'direct_driver' ? 'Pago direto ao motorista' : 'Pagamento confirmado no app'}</Text>
       </View>
 
       <View style={styles.row}>

@@ -173,6 +173,8 @@ function MainApp() {
         headerStyle: { backgroundColor: theme.ink },
         headerTintColor: '#fff',
         tabBarActiveTintColor: theme.ink,
+        // com o teclado aberto o menu some, para sobrar espaço para a lista e os campos
+        tabBarHideOnKeyboard: true,
       })}
     >
       <Tab.Screen name="Início" options={{ title: `Olá, ${user.name.split(' ')[0]}`, tabBarLabel: 'Início' }}>
