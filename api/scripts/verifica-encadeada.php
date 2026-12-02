@@ -2,6 +2,7 @@
 // Verifica a corrida encadeada: motorista com passageiro no carro so recebe/aceita a proxima depois de 20% do trajeto,
 // uma so na fila, a nova nao comeca antes de finalizar a atual, e motorista ocupado comum NAO recebe oferta. Tudo dentro de transacao.
 // Rodar: php artisan tinker scripts/verifica-encadeada.php
+config(['app.terms_enforce' => false]); // a trava dos termos de uso e testada em verifica-preco-paradas.php
 use App\Domains\Drivers\Services\DriverLocationService;
 use App\Domains\Payments\Services\DriverWalletService;
 use App\Domains\Rides\Services\{RideChainService, RideOfferService, RideService};
