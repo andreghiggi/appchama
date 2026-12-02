@@ -32,8 +32,21 @@ try {
     $check('pagamento direto esta habilitado no status', ($st['methods_enabled']['direct_driver'] ?? false) === true);
     $svc->choosePaymentMethod($r1, 'direct_driver');
     $check('escolher direto marca a corrida e cancela o Pix pendente', $r1->fresh()->payment_method === 'direct_driver' && $pix->fresh()->status === 'cancelled');
+    $motorista = \App\Models\User::withoutGlobalScopes()->findOrFail($r1->driver_id);
+    Ride::withoutGlobalScopes()->where('driver_id', $motorista->id)->where('id', '!=', $r1->id)->update(['requested_at' => now()->subDays(2)]);
+    $r1->forceFill(['requested_at' => now()])->save();
+    $ativa = function () use ($motorista) {
+        $req = \Illuminate\Http\Request::create('/api/v1/rides/active');
+        $req->setUserResolver(fn () => $motorista);
+        return app(\App\Http\Controllers\Api\RideController::class)->active($req)->getData(true)['ride']['id'] ?? null;
+    };
+    $check('motorista que saiu da tela recupera a corrida de pagamento direto', $ativa() === $r1->id);
+    $r1->forceFill(['payment_method' => null])->save();
+    $check('pagamento pelo app nao volta para a tela do motorista', $ativa() === null);
+    $r1->forceFill(['payment_method' => 'direct_driver'])->save();
     $svc->confirmDirectPayment($r1->fresh());
     $check('motorista confirma e a corrida fica paga', $r1->fresh()->payment_status === 'paid');
+    $check('depois de confirmada a corrida sai da tela do motorista', $ativa() === null);
 
     echo "== Conferencia do cartao (checkout)\n";
     $r2 = $nova();

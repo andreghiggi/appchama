@@ -16,6 +16,8 @@ type Props = {
   title?: string;
   pinMode?: 'center' | 'marker';
   fitToCoordinates?: AnyLatLng[];
+  /** Folga ao enquadrar os pontos; use menor em mapas baixos (folga maior que o mapa quebra o enquadramento). */
+  fitPadding?: { top: number; right: number; bottom: number; left: number };
   /** Camera de navegacao: centraliza no ponto, gira pelo rumo e ajusta o zoom. */
   follow?: { center: AnyLatLng; heading?: number | null; zoom: number } | null;
   /** So acompanha enquanto true; ao voltar a true, volta a seguir. */
@@ -24,7 +26,7 @@ type Props = {
   onUserMoved?: () => void;
 };
 
-export function AppMap({ pinMode = 'marker', fitToCoordinates, follow, followActive = true, onUserMoved, children, ...props }: Props) {
+export function AppMap({ pinMode = 'marker', fitToCoordinates, fitPadding, follow, followActive = true, onUserMoved, children, ...props }: Props) {
   const useGoogleStyle = Platform.OS === 'android';
   const mapRef = useRef<MapView | null>(null);
   const userMovedRef = useRef(false);
@@ -72,7 +74,7 @@ export function AppMap({ pinMode = 'marker', fitToCoordinates, follow, followAct
     }
 
     mapRef.current?.fitToCoordinates(fitPoints, {
-      edgePadding: { top: 170, right: 60, bottom: 70, left: 60 },
+      edgePadding: fitPadding ?? { top: 170, right: 60, bottom: 70, left: 60 },
       animated: true,
     });
   }, [fitSignature, followActive]);

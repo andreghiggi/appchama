@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LogoutButton } from '../components/LogoutButton';
 import { useAuth } from '../context/AuthContext';
 import { BRAND_NAME, theme } from '../../../shared/theme';
@@ -23,7 +23,7 @@ export default function PendingApprovalScreen() {
   }, [refreshUser]);
 
   return (
-    <View style={styles.container}>
+    <ScrollView style={styles.fundo} contentContainerStyle={styles.container}>
       <View style={styles.topBar}>
         <LogoutButton inverted onPress={logout} />
       </View>
@@ -67,13 +67,15 @@ export default function PendingApprovalScreen() {
         <Text style={styles.hint}>Aguardando validação… esta tela atualiza automaticamente.</Text>
       </View>
       <ExcluirConta onExcluida={logout} />
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.bg, padding: 24, justifyContent: 'center' },
-  topBar: { position: 'absolute', top: 16, right: 16, zIndex: 10 },
+  fundo: { flex: 1, backgroundColor: theme.bg },
+  // com rolagem: em celular pequeno ou com letra grande nada fica cortado
+  container: { flexGrow: 1, padding: 24, justifyContent: 'center' },
+  topBar: { alignSelf: 'flex-end', marginBottom: 12 },
   title: { fontSize: 22, fontWeight: '700', color: theme.ink, marginBottom: 12 },
   text: { fontSize: 15, color: theme.textSecondary, lineHeight: 22, marginBottom: 20 },
   card: {

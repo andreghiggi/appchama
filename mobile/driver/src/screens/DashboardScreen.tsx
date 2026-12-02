@@ -29,7 +29,11 @@ type Props = {
   onOpenWallet: () => void;
   onOpenHistory: () => void;
   onOpenSupport: () => void;
+  /** Reabre a corrida que ficou esperando a confirmação do pagamento direto. */
+  onOpenRide: (rideId: string) => void;
 };
+
+const reais = (v: unknown) => `R$ ${Number(v ?? 0).toFixed(2).replace('.', ',')}`;
 
 function haQuanto(desde: number, agora: number): string {
   const s = Math.max(0, Math.round((agora - desde) / 1000));
@@ -45,7 +49,7 @@ function tempoOnline(desde: number | null, agora: number): string {
   return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`;
 }
 
-export default function DashboardScreen({ onOffer, onOpenWallet, onOpenHistory, onOpenSupport }: Props) {
+export default function DashboardScreen({ onOffer, onOpenWallet, onOpenHistory, onOpenSupport, onOpenRide }: Props) {
   const { logout } = useAuth();
   const queryClient = useQueryClient();
   const [online, setOnline] = useState(false);
@@ -66,6 +70,26 @@ export default function DashboardScreen({ onOffer, onOpenWallet, onOpenHistory, 
     queryKey: ['driver-dashboard'],
     queryFn: () => api.driverDashboard(),
   });
+
+  // Corrida paga direto ao motorista que ainda falta confirmar (ele saiu da tela da corrida).
+  const [aConfirmar, setAConfirmar] = useState<Ride | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    const ver = async () => {
+      try {
+        const { ride } = await api.getActiveRide();
+        if (vivo) setAConfirmar(ride && ride.status === 'awaiting_payment' ? ride : null);
+      } catch {
+        /* sem rede: tenta no próximo ciclo */
+      }
+    };
+    void ver();
+    const t = setInterval(ver, 10000);
+    return () => {
+      vivo = false;
+      clearInterval(t);
+    };
+  }, []);
 
   useEffect(() => {
     if (dashboard) {
@@ -269,87 +293,53 @@ export default function DashboardScreen({ onOffer, onOpenWallet, onOpenHistory, 
     queryClient.clear();
   };
 
+  const dica = (dashboard as { prepaid_debt_hint?: string | null } | undefined)?.prepaid_debt_hint;
+  const gpsEmDia = Boolean(gpsOk && ultimaPosicaoEm && agora - ultimaPosicaoEm < 90000);
+
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Painel do motorista</Text>
-        <View style={styles.toggleRow}>
-          <Text style={styles.toggleLabel}>{onlineLabel(online)}</Text>
-          <View style={styles.toggleActions}>
-            <Switch value={online} onValueChange={toggleOnline} trackColor={{ true: theme.mint }} />
-            <LogoutButton compact onPress={handleLogout} />
-          </View>
-        </View>
-      </View>
-
-      {online ? (
-        <View style={styles.statusCard}>
-          <View style={[styles.statusDot, { backgroundColor: gpsOk && ultimaPosicaoEm && agora - ultimaPosicaoEm < 90000 ? '#16A34A' : '#F59E0B' }]} />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.statusTitle}>
-              Online há {tempoOnline(onlineDesde, agora)}
-            </Text>
-            <Text style={styles.statusSub}>
-              {gpsOk && ultimaPosicaoEm
-                ? `GPS enviado ${haQuanto(ultimaPosicaoEm, agora)}`
+        <View style={[styles.statusDot, { backgroundColor: !online ? theme.textMuted : gpsEmDia ? '#16A34A' : '#F59E0B' }]} />
+        <View style={styles.headerTextos}>
+          <Text style={styles.headerTitle} numberOfLines={1}>
+            {onlineLabel(online)}
+          </Text>
+          <Text style={styles.headerSub} numberOfLines={2}>
+            {!online
+              ? 'Ligue para receber corridas'
+              : gpsOk && ultimaPosicaoEm
+                ? `Há ${tempoOnline(onlineDesde, agora)} · GPS ${haQuanto(ultimaPosicaoEm, agora)}`
                 : 'Aguardando o sinal do GPS...'}
-            </Text>
-          </View>
+          </Text>
         </View>
-      ) : null}
-
-      <Pressable style={styles.creditCard} onPress={onOpenWallet}>
-        <Text style={styles.statLabel}>Saldo da carteira</Text>
-        <Text style={styles.statValue}>
-          R$ {Number(dashboard?.balance_available ?? 0).toFixed(2).replace('.', ',')}
-        </Text>
-        {(dashboard as { prepaid_debt_hint?: string | null } | undefined)?.prepaid_debt_hint ? (
-          <Text style={styles.statLabel}>{(dashboard as { prepaid_debt_hint?: string | null }).prepaid_debt_hint}</Text>
-        ) : null}
-      </Pressable>
+        <Switch value={online} onValueChange={toggleOnline} trackColor={{ true: theme.mint }} />
+        <LogoutButton compact onPress={handleLogout} />
+      </View>
 
       <View style={styles.statsRow}>
+        <Pressable style={styles.statCard} onPress={onOpenWallet}>
+          <Text style={styles.statLabel} numberOfLines={1}>Carteira</Text>
+          <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>{reais(dashboard?.balance_available)}</Text>
+        </Pressable>
         <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Ganhos hoje</Text>
-          <Text style={styles.statValue}>
-            R$ {Number(dashboard?.earnings_today ?? 0).toFixed(2).replace('.', ',')}
-          </Text>
+          <Text style={styles.statLabel} numberOfLines={1}>Ganhos hoje</Text>
+          <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>{reais(dashboard?.earnings_today)}</Text>
         </View>
         <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Corridas hoje</Text>
-          <Text style={styles.statValue}>{dashboard?.rides_today ?? 0}</Text>
+          <Text style={styles.statLabel} numberOfLines={1}>Corridas hoje</Text>
+          <Text style={styles.statValue} numberOfLines={1}>{dashboard?.rides_today ?? 0}</Text>
         </View>
       </View>
 
-      <Pressable style={styles.walletBtn} onPress={onOpenWallet}>
-        <Text style={styles.walletBtnText}>Carteira e saques</Text>
-      </Pressable>
-
-      <Pressable style={styles.walletBtn} onPress={onOpenHistory}>
-        <Text style={styles.walletBtnText}>Minhas corridas</Text>
-      </Pressable>
-
-      <Pressable style={styles.walletBtn} onPress={onOpenSupport}>
-        <Text style={styles.walletBtnText}>Ajuda e suporte</Text>
-      </Pressable>
-
-      <View style={styles.badge}>
-        <Text style={styles.badgeText}>
-          Mensalidade: {subscriptionStatusLabel(dashboard?.subscription_status ?? 'pending')}
-        </Text>
-      </View>
-
-      {online ? (
-        <View style={styles.hintBanner}>
-          <Text style={styles.hintText}>
-            Mantenha esta tela aberta e em primeiro plano para receber as chamadas.
-          </Text>
-        </View>
+      {dica ? (
+        <Pressable style={styles.aviso} onPress={onOpenWallet}>
+          <Text style={styles.avisoTexto}>{dica}</Text>
+        </Pressable>
       ) : null}
 
       {locationError ? (
-        <View style={styles.locationBanner}>
-          <Text style={styles.locationBannerText}>{locationError}</Text>
+        <View style={styles.aviso}>
+          <Text style={styles.avisoTexto}>{locationError}</Text>
           {Platform.OS !== 'web' ? (
             <Pressable style={styles.locationBtn} onPress={() => void Linking.openSettings()} hitSlop={8}>
               <Text style={styles.locationBtnText}>Ativar localização</Text>
@@ -370,56 +360,55 @@ export default function DashboardScreen({ onOffer, onOpenWallet, onOpenHistory, 
         </AppMap>
         <MapLocateButton onPress={centerOnUser} loading={locating} />
       </View>
+
+      {aConfirmar ? (
+        <Pressable style={styles.confirmar} onPress={() => onOpenRide(aConfirmar.id)}>
+          <Text style={styles.confirmarTexto}>
+            Confirmar pagamento de {reais(aConfirmar.final_fare ?? aConfirmar.estimated_fare)}
+          </Text>
+        </Pressable>
+      ) : null}
+
+      <View style={styles.barra}>
+        {[
+          { rotulo: 'Carteira', abrir: onOpenWallet },
+          { rotulo: 'Corridas', abrir: onOpenHistory },
+          { rotulo: 'Ajuda', abrir: onOpenSupport },
+        ].map((b) => (
+          <Pressable key={b.rotulo} style={styles.barraBtn} onPress={b.abrir}>
+            <Text style={styles.barraTexto} numberOfLines={1}>{b.rotulo}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Text style={styles.mensalidade} numberOfLines={1}>
+        Mensalidade: {subscriptionStatusLabel(dashboard?.subscription_status ?? 'pending')}
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.bg, padding: 16 },
+  container: { flex: 1, backgroundColor: theme.bg, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 6 },
   header: {
-    backgroundColor: theme.ink,
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 12,
-  },
-  headerTitle: { color: '#fff', fontWeight: '700', marginBottom: 8 },
-  toggleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  toggleLabel: { color: '#fff', fontWeight: '600', flex: 1, marginRight: 8 },
-  toggleActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  statsRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
-  statCard: { flex: 1, backgroundColor: theme.paper, borderRadius: 14, padding: 10 },
-  creditCard: {
-    backgroundColor: theme.paper,
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 12,
-  },
-  walletBtn: {
-    backgroundColor: theme.paper,
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 12,
+    flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: theme.line,
+    gap: 10,
+    backgroundColor: theme.ink,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 8,
   },
-  walletBtnText: { fontWeight: '700', color: theme.ink },
-  statLabel: { color: theme.textSecondary, fontSize: 12 },
-  statValue: { fontSize: 18, fontWeight: '700', color: theme.ink, marginTop: 4 },
-  badge: {
-    backgroundColor: theme.mintBg,
-    borderRadius: 12,
-    padding: 10,
-    marginBottom: 12,
-  },
-  badgeText: { color: '#0B6E62', fontWeight: '600', fontSize: 12 },
-  locationBanner: {
-    backgroundColor: '#FEF3C7',
-    borderRadius: 12,
-    padding: 10,
-    marginBottom: 12,
-  },
-  locationBannerText: { color: '#92400E', fontSize: 12, fontWeight: '600' },
+  headerTextos: { flex: 1 },
+  headerTitle: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  headerSub: { color: '#C9CED6', fontSize: 11, marginTop: 1 },
+  statusDot: { width: 12, height: 12, borderRadius: 6 },
+  statsRow: { flexDirection: 'row', gap: 6, marginBottom: 8 },
+  statCard: { flex: 1, backgroundColor: theme.paper, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 8 },
+  statLabel: { color: theme.textSecondary, fontSize: 11 },
+  statValue: { fontSize: 16, fontWeight: '700', color: theme.ink, marginTop: 2 },
+  aviso: { backgroundColor: '#FEF3C7', borderRadius: 12, padding: 10, marginBottom: 8 },
+  avisoTexto: { color: '#92400E', fontSize: 12, fontWeight: '600' },
   locationBtn: {
     alignSelf: 'flex-start',
     backgroundColor: '#92400E',
@@ -429,25 +418,20 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   locationBtnText: { color: '#fff', fontWeight: '700', fontSize: 12 },
-  statusCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
+  mapWrap: { flex: 1, minHeight: 160, position: 'relative', borderRadius: 16, overflow: 'hidden' },
+  map: { flex: 1 },
+  confirmar: { backgroundColor: theme.amber, borderRadius: 13, paddingVertical: 14, paddingHorizontal: 12, alignItems: 'center', marginTop: 8 },
+  confirmarTexto: { color: theme.ink, fontWeight: '800', fontSize: 15, textAlign: 'center' },
+  barra: { flexDirection: 'row', gap: 6, marginTop: 8 },
+  barraBtn: {
+    flex: 1,
     backgroundColor: theme.paper,
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 12,
+    borderRadius: 10,
+    paddingVertical: 10,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: theme.line,
   },
-  statusDot: { width: 12, height: 12, borderRadius: 6 },
-  statusTitle: { fontWeight: '700', color: theme.ink, fontSize: 14 },
-  statusSub: { color: theme.textSecondary, fontSize: 12, marginTop: 2 },
-  hintBanner: {
-    backgroundColor: '#E0F2FE',
-    borderRadius: 12,
-    padding: 10,
-    marginBottom: 12,
-  },
-  hintText: { color: '#075985', fontSize: 12, fontWeight: '600' },
-  mapWrap: { flex: 1, minHeight: 240, position: 'relative' },
-  map: { flex: 1, minHeight: 240, borderRadius: 16 },
+  barraTexto: { fontWeight: '700', color: theme.ink, fontSize: 13 },
+  mensalidade: { color: theme.textSecondary, fontSize: 11, textAlign: 'center', marginTop: 6 },
 });

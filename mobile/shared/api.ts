@@ -40,10 +40,10 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 export const api = {
   deleteAccount: () => request<{ message: string }>('/account', { method: 'DELETE', body: JSON.stringify({ confirm: 'EXCLUIR' }) }),
 
-  sendOtp: (phone: string, intent?: 'register' | 'login') =>
+  sendOtp: (phone: string, intent?: 'register' | 'login', role?: 'passenger' | 'driver') =>
     request<{ message: string; debug_code?: string; user_exists?: boolean }>('/auth/otp/send', {
       method: 'POST',
-      body: JSON.stringify({ phone, tenant_slug: TENANT_SLUG, intent }),
+      body: JSON.stringify({ phone, tenant_slug: TENANT_SLUG, intent, role }),
     }),
 
   verifyOtp: (
@@ -77,6 +77,13 @@ export const api = {
     request<{ token: string; user: User }>('/auth/passenger/login', {
       method: 'POST',
       body: JSON.stringify({ phone, password, tenant_slug: TENANT_SLUG }),
+    }),
+
+  /** Esqueci a senha: código do SMS + senha nova. Já devolve a sessão aberta. */
+  resetPassword: (phone: string, code: string, role: 'passenger' | 'driver', password: string, confirmation: string) =>
+    request<{ token: string; user: User }>('/auth/password/reset', {
+      method: 'POST',
+      body: JSON.stringify({ phone, code, role, password, password_confirmation: confirmation, tenant_slug: TENANT_SLUG }),
     }),
 
   setPassword: (password: string, confirmation: string) =>

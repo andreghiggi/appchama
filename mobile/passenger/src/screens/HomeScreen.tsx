@@ -105,7 +105,8 @@ export default function HomeScreen({ onRideActive }: Props) {
     longitude: region.longitude,
   };
 
-  const mapaExpandido = mapaManual ?? Boolean(destinationPoint);
+  // em celular baixo o mapa não cresce sozinho: o formulário e o valor precisam aparecer inteiros
+  const mapaExpandido = mapaManual ?? (Boolean(destinationPoint) && alturaTela >= 760);
   const alturaAlvoMapa = Math.round(alturaTela * (mapaExpandido ? 0.36 : 0.2));
   const alturaMapa = useRef(new Animated.Value(alturaAlvoMapa)).current;
   useEffect(() => {
@@ -654,6 +655,42 @@ export default function HomeScreen({ onRideActive }: Props) {
         contentContainerStyle={styles.sheet}
         keyboardShouldPersistTaps="handled"
       >
+        <View style={styles.routeRow}>
+          <View style={[styles.routeBadge, styles.routeBadgeFrom]}>
+            <Text style={styles.routeBadgeText}>De</Text>
+          </View>
+          <View style={styles.routeInputWrap}>
+            <Pressable style={styles.routeFake} onPress={() => setBusca('origem')}>
+              <Text style={styles.routeFakeText} numberOfLines={1}>
+                {pickupLabel ?? (followGps ? 'Minha localização' : 'Ponto escolhido no mapa')}
+              </Text>
+            </Pressable>
+            <Pressable style={styles.clearBtn} onPress={() => void centerOnUser()} hitSlop={6}>
+              <Text style={styles.clearBtnText}>◎</Text>
+            </Pressable>
+          </View>
+        </View>
+        {followGps && !destinationPoint ? (
+          <Text style={styles.gpsHint}>● Sua localização atual · toque para trocar</Text>
+        ) : null}
+
+        <View style={styles.routeRow}>
+          <View style={[styles.routeBadge, styles.routeBadgeTo]}>
+            <Text style={styles.routeBadgeText}>Para</Text>
+          </View>
+          <View style={styles.routeInputWrap}>
+            <Pressable style={styles.routeFake} onPress={() => setBusca('destino')}>
+              <Text style={[styles.routeFakeText, !destination && { color: theme.textMuted }]} numberOfLines={1}>
+                {destination || 'Para onde? (rua, hospital, mercado...)'}
+              </Text>
+            </Pressable>
+            {destinationPoint ? (
+              <Pressable style={styles.clearBtn} onPress={clearDestination}>
+                <Text style={styles.clearBtnText}>✕</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
         {operatingCities.length > 0 && !destinationPoint ? (
           <View style={styles.cityPicker}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -680,59 +717,10 @@ export default function HomeScreen({ onRideActive }: Props) {
           </Text>
         ) : null}
 
-        <View style={styles.routeRow}>
-          <View style={[styles.routeBadge, styles.routeBadgeFrom]}>
-            <Text style={styles.routeBadgeText}>De</Text>
-          </View>
-          <View style={styles.routeInputWrap}>
-            <Pressable style={styles.routeFake} onPress={() => setBusca('origem')}>
-              <Text style={styles.routeFakeText} numberOfLines={1}>
-                {pickupLabel ?? (followGps ? 'Minha localização' : 'Ponto escolhido no mapa')}
-              </Text>
-            </Pressable>
-            <Pressable style={styles.clearBtn} onPress={() => void centerOnUser()} hitSlop={6}>
-              <Text style={styles.clearBtnText}>◎</Text>
-            </Pressable>
-          </View>
-        </View>
-        {followGps ? (
-          <Text style={styles.gpsHint}>● Usando sua localização atual · toque no endereço para digitar outro</Text>
-        ) : null}
-
-        <View style={styles.routeRow}>
-          <View style={[styles.routeBadge, styles.routeBadgeTo]}>
-            <Text style={styles.routeBadgeText}>Para</Text>
-          </View>
-          <View style={styles.routeInputWrap}>
-            <Pressable style={styles.routeFake} onPress={() => setBusca('destino')}>
-              <Text style={[styles.routeFakeText, !destination && { color: theme.textMuted }]} numberOfLines={1}>
-                {destination || 'Para onde? (rua, hospital, mercado...)'}
-              </Text>
-            </Pressable>
-            {destinationPoint ? (
-              <Pressable style={styles.clearBtn} onPress={clearDestination}>
-                <Text style={styles.clearBtnText}>✕</Text>
-              </Pressable>
-            ) : null}
-          </View>
-        </View>
         {estimating ? (
           <ActivityIndicator color={theme.mint} style={{ marginBottom: 8 }} />
         ) : null}
         {estimateError ? <Text style={styles.inlineError}>{estimateError}</Text> : null}
-        {fareEstimate && fareEstimate.fare > 0 ? (
-          <View style={styles.fareBox}>
-            <Text style={styles.fareTitle}>Estimativa</Text>
-            <Text style={styles.fareValue}>{formatBrl(fareEstimate.fare)}</Text>
-            <Text style={styles.fareMeta}>
-              {fareEstimate.distanceKm.toFixed(1)} km · ~{fareEstimate.durationMin} min
-            </Text>
-            <Text style={styles.fareMeta}>
-              Bandeirada {formatBrl(Number(city?.base_fare ?? 0))} +{' '}
-              {formatBrl(Number(city?.price_per_km ?? 0))}/km
-            </Text>
-          </View>
-        ) : null}
       </ScrollView>
       {busca ? (
         <BuscaEnderecoTela
@@ -751,6 +739,18 @@ export default function HomeScreen({ onRideActive }: Props) {
         />
       ) : null}
       <View style={styles.footer}>
+        {/* o valor fica junto do botão: aparece sempre, em qualquer tamanho de tela */}
+        {fareEstimate && fareEstimate.fare > 0 ? (
+          <View style={styles.fareBox}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.fareTitle}>Estimativa</Text>
+              <Text style={styles.fareMeta}>
+                {fareEstimate.distanceKm.toFixed(1).replace('.', ',')} km · ~{fareEstimate.durationMin} min
+              </Text>
+            </View>
+            <Text style={styles.fareValue}>{formatBrl(fareEstimate.fare)}</Text>
+          </View>
+        ) : null}
         <Pressable style={styles.button} onPress={requestRide} disabled={loading || Boolean(areaError)}>
           {loading ? (
             <ActivityIndicator color={theme.ink} />
@@ -896,11 +896,15 @@ const styles = StyleSheet.create({
   fareBox: {
     backgroundColor: theme.mintBg,
     borderRadius: 12,
-    padding: 12,
-    marginBottom: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   fareTitle: { fontSize: 12, color: '#0B6E62', fontWeight: '600' },
-  fareValue: { fontSize: 22, fontWeight: '700', color: theme.ink, marginTop: 4 },
+  fareValue: { fontSize: 22, fontWeight: '700', color: theme.ink },
   fareMeta: { fontSize: 12, color: theme.textSecondary, marginTop: 2 },
   button: {
     backgroundColor: theme.amber,

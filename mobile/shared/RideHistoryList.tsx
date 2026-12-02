@@ -30,7 +30,8 @@ function corDoStatus(status: string): { fundo: string; texto: string } {
 }
 
 function valorDaCorrida(r: Ride, papel: 'driver' | 'passenger'): number {
-  if (papel === 'driver') return Number(r.final_fare ?? r.estimated_fare ?? 0);
+  // motorista: a parte dele (sem a taxa do app), quando o servidor informa; passageiro: o que pagou
+  if (papel === 'driver') return Number(r.driver_net_amount ?? r.final_fare ?? r.estimated_fare ?? 0);
   return Number(r.final_fare ?? r.estimated_fare ?? 0);
 }
 
@@ -138,6 +139,10 @@ export function RideHistoryList({ papel, vazio = 'Nenhuma corrida ainda' }: Prop
             <View style={styles.linhaBase}>
               <Text style={styles.meta}>
                 {outro ? `${papel === 'driver' ? 'Passageiro' : 'Motorista'}: ${outro}` : ' '}
+                {papel === 'driver' && item.driver_net_amount != null && item.final_fare != null
+                  ? `
+Corrida: ${formatBrl(Number(item.final_fare))}`
+                  : ''}
               </Text>
               <Text style={styles.valor}>{formatBrl(valorDaCorrida(item, papel))}</Text>
             </View>
