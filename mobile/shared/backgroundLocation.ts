@@ -65,8 +65,10 @@ export async function iniciarLocalizacaoSegundoPlano(): Promise<boolean> {
 
     await Location.startLocationUpdatesAsync(TAREFA_LOCALIZACAO, {
       accuracy: Location.Accuracy.Balanced,
-      timeInterval: 8000,
-      distanceInterval: 20,
+      // Sem distanceInterval: carro parado também manda a posição (a cada 10 s). Com 20 m, o carro parado
+      // ficava mudo e sumia do mapa do passageiro.
+      timeInterval: 10000,
+      distanceInterval: 0,
       showsBackgroundLocationIndicator: true,
       foregroundService: {
         notificationTitle: 'Você está online',

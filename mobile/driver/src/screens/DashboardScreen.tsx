@@ -63,6 +63,7 @@ export default function DashboardScreen({ onOffer, onOpenWallet, onOpenHistory, 
   const [locationError, setLocationError] = useState<string | null>(null);
   const stopWatchRef = useRef<(() => void) | null>(null);
   const dashboardOnlineRef = useRef(false);
+  const autoOnlineTentadoRef = useRef(false);
   const onOfferRef = useRef(onOffer);
   onOfferRef.current = onOffer;
 
@@ -97,6 +98,11 @@ export default function DashboardScreen({ onOffer, onOpenWallet, onOpenHistory, 
       dashboardOnlineRef.current = dashboard.online;
       // Reabriu o app já online: retoma o envio de localização em segundo plano.
       if (dashboard.online) void iniciarLocalizacaoSegundoPlano();
+      // Ao entrar no app o motorista já fica disponível, sem precisar ligar a chave (uma tentativa por abertura; sem alerta se falhar).
+      if (!dashboard.online && !autoOnlineTentadoRef.current) {
+        autoOnlineTentadoRef.current = true;
+        void toggleOnline(true, true);
+      }
     }
   }, [dashboard]);
 
@@ -167,7 +173,7 @@ export default function DashboardScreen({ onOffer, onOpenWallet, onOpenHistory, 
     return () => clearInterval(id);
   }, [online]);
 
-  const toggleOnline = async (value: boolean) => {
+  const toggleOnline = async (value: boolean, auto = false) => {
     try {
       if (value) {
         setLocationError(null);
@@ -183,16 +189,20 @@ export default function DashboardScreen({ onOffer, onOpenWallet, onOpenHistory, 
             setOnline(true);
             dashboardOnlineRef.current = true;
             refetch();
-            Alert.alert(
-              'Online sem GPS',
-              'Ficou disponível usando o ponto de partida da cidade. Ative a localização para posição precisa.',
-            );
+            if (!auto) {
+              Alert.alert(
+                'Online sem GPS',
+                'Ficou disponível usando o ponto de partida da cidade. Ative a localização para posição precisa.',
+              );
+            }
             return;
           } catch (fallbackError: unknown) {
-            Alert.alert(
-              'Permissão',
-              fallbackError instanceof Error ? fallbackError.message : msg,
-            );
+            if (!auto) {
+              Alert.alert(
+                'Permissão',
+                fallbackError instanceof Error ? fallbackError.message : msg,
+              );
+            }
             return;
           }
         }
@@ -218,7 +228,7 @@ export default function DashboardScreen({ onOffer, onOpenWallet, onOpenHistory, 
       }
       refetch();
     } catch (e: unknown) {
-      Alert.alert('Erro', e instanceof Error ? e.message : 'Falha ao alterar status');
+      if (!auto) Alert.alert('Erro', e instanceof Error ? e.message : 'Falha ao alterar status');
     }
   };
 
@@ -312,7 +322,7 @@ export default function DashboardScreen({ onOffer, onOpenWallet, onOpenHistory, 
                 : 'Aguardando o sinal do GPS...'}
           </Text>
         </View>
-        <Switch value={online} onValueChange={toggleOnline} trackColor={{ true: theme.mint }} />
+        <Switch value={online} onValueChange={(v) => void toggleOnline(v)} trackColor={{ true: theme.mint }} />
         <LogoutButton compact onPress={handleLogout} />
       </View>
 

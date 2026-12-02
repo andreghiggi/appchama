@@ -40,7 +40,20 @@ export type Vehicle = {
 /** Colunas decimais chegam como string no JSON da API. */
 export type ApiNumber = number | string;
 
+export type RideStop = {
+  order: number;
+  lat: ApiNumber;
+  lng: ApiNumber;
+  address?: string | null;
+  arrived_at?: string | null;
+  left_at?: string | null;
+};
+
 export type Ride = {
+  /** Paradas no caminho, em ordem; cada uma soma o adicional da cidade ao valor. */
+  stops?: RideStop[] | null;
+  stops_count?: number;
+  stops_fee?: ApiNumber;
   /** Corrida encadeada: só começa depois que esta outra (em andamento) terminar. */
   follows_ride_id?: string | null;
   canceled_reason?: string | null;

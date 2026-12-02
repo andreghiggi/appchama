@@ -131,8 +131,17 @@ export default function ActiveRideScreen({ rideId, onDone, nextRide }: Props) {
   const etaMin = toNumber(ride?.driver_eta_min);
   const etaTexto = formatEta(Number.isFinite(etaMin) ? etaMin : null);
 
-  // Proximo ponto: embarque ate o passageiro entrar, depois o destino.
-  const alvo = status === 'in_progress' || status === 'awaiting_payment' || status === 'completed' ? destino : embarque;
+  // Paradas no caminho: a proxima e a primeira que o motorista ainda nao concluiu ("seguir para a proxima").
+  const paradas = (ride?.stops ?? []).map((p) => ({ ...p, ponto: { latitude: toNumber(p.lat), longitude: toNumber(p.lng) } }));
+  const idxParada = paradas.findIndex((p) => !p.left_at);
+  const paradaAtual = status === 'in_progress' && idxParada >= 0 ? paradas[idxParada] : null;
+
+  // Proximo ponto: embarque ate o passageiro entrar, depois as paradas (em ordem) e por fim o destino.
+  const alvo = paradaAtual
+    ? paradaAtual.ponto
+    : status === 'in_progress' || status === 'awaiting_payment' || status === 'completed'
+      ? destino
+      : embarque;
   const navegando = status === 'accepted' || status === 'in_progress';
 
   const distanciaKm = useMemo(() => {
@@ -178,8 +187,16 @@ export default function ActiveRideScreen({ rideId, onDone, nextRide }: Props) {
         setRide(await api.startRide(rideId));
         setSeguindo(true);
       } else if (ride?.status === 'in_progress') {
-        setRide(await api.completeRide(rideId));
+        if (paradaAtual) {
+          // parada por parada: "cheguei na parada" e depois "seguir para a proxima"
+          setRide(paradaAtual.arrived_at ? await api.departStop(rideId, idxParada) : await api.arriveStop(rideId, idxParada));
+          setSeguindo(true);
+        } else {
+          setRide(await api.completeRide(rideId));
+        }
       }
+    } catch (e: unknown) {
+      Alert.alert('Não foi possível continuar', e instanceof Error ? e.message : 'Tente novamente.');
     } finally {
       setLoading(false);
     }
@@ -206,8 +223,9 @@ export default function ActiveRideScreen({ rideId, onDone, nextRide }: Props) {
     );
   }
 
-  const navTarget =
-    ride.status === 'in_progress'
+  const navTarget = paradaAtual
+    ? { latitude: paradaAtual.ponto.latitude, longitude: paradaAtual.ponto.longitude, label: `Parada ${idxParada + 1}` }
+    : ride.status === 'in_progress'
       ? { latitude: destLat, longitude: destLng, label: 'Destino' }
       : { latitude: lat, longitude: lng, label: 'Embarque' };
 
@@ -217,7 +235,13 @@ export default function ActiveRideScreen({ rideId, onDone, nextRide }: Props) {
       : ride.status === 'driver_arrived'
         ? 'Iniciar corrida'
         : ride.status === 'in_progress'
-          ? 'Finalizar corrida'
+          ? paradaAtual
+            ? paradaAtual.arrived_at
+              ? idxParada < paradas.length - 1
+                ? 'Seguir para a próxima parada'
+                : 'Seguir para o destino'
+              : `Cheguei na parada ${idxParada + 1}`
+            : 'Finalizar corrida'
           : 'Aguardando';
 
   const openExternalNav = () => {
@@ -247,6 +271,9 @@ export default function ActiveRideScreen({ rideId, onDone, nextRide }: Props) {
           pinMode="marker"
         >
           {mostrarEmbarque ? <AppMarker coordinate={embarque} title="Embarque" variant="origin" /> : null}
+          {paradas.map((p, i) =>
+            p.left_at ? null : <AppMarker key={`${p.lat},${p.lng},${i}`} coordinate={p.ponto} title={`Parada ${i + 1}`} variant="origin" />,
+          )}
           {mostrarDestino ? (
             <AppMarker
               coordinate={destino}
@@ -286,9 +313,22 @@ export default function ActiveRideScreen({ rideId, onDone, nextRide }: Props) {
           </View>
         </View>
 
+        {paradas.length > 0 && ['accepted', 'driver_arrived', 'in_progress'].includes(ride.status) ? (
+          <View style={styles.paradas}>
+            <Text style={styles.paradasTitulo}>Paradas no caminho (+ {formatBrl(Number(ride.stops_fee ?? 0))})</Text>
+            {paradas.map((p, i) => (
+              <Text key={`${p.lat},${p.lng},${i}`} style={[styles.paradaLinha, p.left_at && styles.paradaFeita, i === idxParada && ride.status === 'in_progress' && styles.paradaAtual]} numberOfLines={2}>
+                {p.left_at ? '✓ ' : i === idxParada && ride.status === 'in_progress' ? '➜ ' : '• '}
+                {i + 1}ª {p.address ?? 'parada no caminho'}
+                {p.arrived_at && !p.left_at ? ' (você chegou)' : ''}
+              </Text>
+            ))}
+          </View>
+        ) : null}
+
         {navegando && etaTexto ? (
           <Text style={styles.eta}>
-            {ride.status === 'in_progress' ? 'Chegada ao destino em ' : 'Chegada ao embarque em '}
+            {ride.status === 'in_progress' ? (paradaAtual ? `Chegada à parada ${idxParada + 1} em ` : 'Chegada ao destino em ') : 'Chegada ao embarque em '}
             <Text style={styles.etaForte}>{etaTexto}</Text>
           </Text>
         ) : null}
@@ -397,6 +437,11 @@ export default function ActiveRideScreen({ rideId, onDone, nextRide }: Props) {
 }
 
 const styles = StyleSheet.create({
+  paradas: { backgroundColor: '#FFF8DB', borderRadius: 10, padding: 10, marginBottom: 8 },
+  paradasTitulo: { fontSize: 12, fontWeight: '800', color: theme.ink, marginBottom: 4 },
+  paradaLinha: { fontSize: 13, color: theme.text, marginTop: 2 },
+  paradaFeita: { color: theme.textMuted, textDecorationLine: 'line-through' },
+  paradaAtual: { fontWeight: '800', color: theme.ink },
   proxima: { backgroundColor: '#E0F2FE', borderRadius: 12, padding: 12, marginTop: 8 },
   proximaTitulo: { fontWeight: '800', color: '#075985', marginBottom: 2 },
   proximaTxt: { color: '#0C4A6E', fontSize: 13, lineHeight: 18 },

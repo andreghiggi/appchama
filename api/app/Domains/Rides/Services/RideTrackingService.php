@@ -126,21 +126,19 @@ class RideTrackingService
 
         if ($ride->status === 'in_progress') {
             $tracking['route_phase'] = 'to_destination';
-            $tracking['route_target'] = [
-                'latitude' => $destLat,
-                'longitude' => $destLng,
-                'label' => 'Destino',
-            ];
+            // Com paradas, a navegacao vai parada por parada: o alvo e a proxima parada ainda nao concluida; depois, o destino.
+            $alvo = $this->nextStopTarget($ride) ?? ['latitude' => $destLat, 'longitude' => $destLng, 'label' => 'Destino'];
+            $tracking['route_target'] = $alvo;
 
             if ($driverLoc) {
                 $route = $this->mapbox->directions(
                     $driverLoc['latitude'],
                     $driverLoc['longitude'],
-                    $destLat,
-                    $destLng,
+                    $alvo['latitude'],
+                    $alvo['longitude'],
                 );
             } else {
-                $route = $this->mapbox->directions($originLat, $originLng, $destLat, $destLng);
+                $route = $this->mapbox->directions($originLat, $originLng, $alvo['latitude'], $alvo['longitude']);
             }
         } elseif ($ride->status === 'driver_arrived') {
             $tracking['route_phase'] = 'full';
@@ -375,14 +373,38 @@ class RideTrackingService
      */
     private function originDestinationRoute(Ride $ride): array
     {
-        $route = $this->mapbox->directions(
-            (float) $ride->origin_lat,
-            (float) $ride->origin_lng,
-            (float) $ride->destination_lat,
-            (float) $ride->destination_lng,
-        );
+        $pontos = [[(float) $ride->origin_lat, (float) $ride->origin_lng]];
+        foreach ((array) ($ride->stops ?? []) as $stop) {
+            $pontos[] = [(float) $stop['lat'], (float) $stop['lng']];
+        }
+        $pontos[] = [(float) $ride->destination_lat, (float) $ride->destination_lng];
+
+        $route = count($pontos) > 2
+            ? $this->mapbox->directionsVia($pontos)
+            : $this->mapbox->directions($pontos[0][0], $pontos[0][1], $pontos[1][0], $pontos[1][1]);
 
         return $route['coordinates'] ?? [];
+    }
+
+    /**
+     * Próxima parada ainda não concluída (a que o motorista deve buscar agora), ou null se acabaram as paradas.
+     *
+     * @return ?array{latitude: float, longitude: float, label: string, stop_index: int}
+     */
+    private function nextStopTarget(Ride $ride): ?array
+    {
+        foreach (array_values((array) ($ride->stops ?? [])) as $i => $stop) {
+            if (empty($stop['left_at'])) {
+                return [
+                    'latitude' => (float) $stop['lat'],
+                    'longitude' => (float) $stop['lng'],
+                    'label' => 'Parada '.($i + 1),
+                    'stop_index' => $i,
+                ];
+            }
+        }
+
+        return null;
     }
 
     /**
