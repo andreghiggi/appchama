@@ -16,7 +16,7 @@
       },
       "environment": "production",
       "ios": {
-        "image": "latest"
+        "image": "sdk-54"
       }
     },
     "vaide55-teste": {
