@@ -84,6 +84,7 @@ try {
     $check('texto dos termos existe para motorista e passageiro', strlen($t->current('driver')['text']) > 500 && strlen($t->current('passenger')['text']) > 500);
     $check('termos do motorista falam de danos, acidentes e desvio de rota', str_contains($t->current('driver')['text'], 'acidentes') && str_contains($t->current('driver')['text'], 'DESVIO DE ROTA'));
     $check('termos do passageiro falam de danos, acidentes e desvio de rota', str_contains($t->current('passenger')['text'], 'acidentes') && str_contains($t->current('passenger')['text'], 'DESVIO DE ROTA'));
+    config(['app.terms_enforce' => true]);
     $check('sem aceite: acao e barrada', ! $t->hasAccepted($pass));
     $barrou = false; try { $t->assertAccepted($pass); } catch (\Illuminate\Http\Exceptions\HttpResponseException $e) { $barrou = $e->getResponse()->getStatusCode() === 403; }
     $check('sem aceite: devolve 403 com terms_required', $barrou);

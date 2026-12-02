@@ -44,7 +44,8 @@ class TermsService
     /** Bloqueia a ação (pedir corrida, ficar online, aceitar corrida) enquanto o aceite da versão atual não existir. */
     public function assertAccepted(User $user): void
     {
-        if ($this->hasAccepted($user)) {
+        // verificacoes automaticas antigas (corrida, encadeada) nao passam pela tela de termos: desligam a trava com app.terms_enforce=false
+        if (config('app.terms_enforce', true) === false || $this->hasAccepted($user)) {
             return;
         }
 
