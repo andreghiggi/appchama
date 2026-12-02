@@ -99,6 +99,7 @@ export default function OfferScreen({ ride, expiresIn, onAccepted, onDismiss }: 
     latitude: toNumber(ride.destination_lat, embarque.latitude),
     longitude: toNumber(ride.destination_lng, embarque.longitude),
   };
+  const paradas = (ride.stops ?? []) as Array<{ lat: number | string; lng: number | string; address?: string | null }>;
   const trecho = (min: number | null, km: number | null) =>
     [km != null ? distancia(km) : null, min != null ? `${Math.round(min)} min` : null].filter(Boolean).join(' · ');
 
@@ -108,11 +109,14 @@ export default function OfferScreen({ ride, expiresIn, onAccepted, onDismiss }: 
         <AppMap
           style={styles.mapaInterno}
           region={{ ...embarque, latitudeDelta: 0.03, longitudeDelta: 0.03 }}
-          fitToCoordinates={[embarque, destino]}
+          fitToCoordinates={[embarque, ...paradas.map((p) => ({ latitude: toNumber(p.lat, embarque.latitude), longitude: toNumber(p.lng, embarque.longitude) })), destino]}
           fitPadding={{ top: 30, right: 30, bottom: 20, left: 30 }}
           pinMode="marker"
         >
           <AppMarker coordinate={embarque} title="Embarque" variant="origin" />
+          {paradas.map((p, i) => (
+            <AppMarker key={`${p.lat},${p.lng},${i}`} coordinate={{ latitude: toNumber(p.lat, embarque.latitude), longitude: toNumber(p.lng, embarque.longitude) }} title={`Parada ${i + 1}`} variant="origin" />
+          ))}
           <AppMarker coordinate={destino} title="Destino" variant="destination" />
           <AppRoute coordinates={ride.trip_route_coordinates && ride.trip_route_coordinates.length >= 2 ? ride.trip_route_coordinates : [embarque, destino]} />
         </AppMap>
@@ -126,16 +130,17 @@ export default function OfferScreen({ ride, expiresIn, onAccepted, onDismiss }: 
           <Text style={styles.rotulo}>Você recebe</Text>
           <Text style={styles.valor} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{formatBrl(liquido)}</Text>
           {porKm != null ? <Text style={styles.porKm}>{formatBrl(porKm)} por km</Text> : null}
-          {bruto > liquido ? (
-            <Text style={styles.bruto}>
-              Corrida {formatBrl(bruto)} · taxa do app {formatBrl(bruto - liquido)}
-            </Text>
-          ) : null}
 
           <View style={styles.divisor} />
 
           <Text style={styles.ponto}>Embarque{trecho(minEmbarque, ateEmbarque) ? ` · ${trecho(minEmbarque, ateEmbarque)}` : ''}</Text>
           <Text style={styles.endereco}>{ride.origin_address ?? 'Próximo a você'}</Text>
+          {paradas.map((p, i) => (
+            <View key={`${p.lat},${p.lng},${i}`}>
+              <Text style={[styles.ponto, styles.pontoSeguinte]}>Parada {i + 1}</Text>
+              <Text style={styles.endereco}>{p.address ?? 'Parada no caminho'}</Text>
+            </View>
+          ))}
           <Text style={[styles.ponto, styles.pontoSeguinte]}>
             Destino{trecho(minViagem, viagem) ? ` · ${trecho(minViagem, viagem)}` : ''}
           </Text>

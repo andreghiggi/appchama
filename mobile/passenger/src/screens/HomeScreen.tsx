@@ -36,6 +36,8 @@ import type { City, Ride } from '../../../shared/types';
 import BuscaEnderecoTela from '../components/BuscaEnderecoTela';
 import { useAuth } from '../context/AuthContext';
 
+const MAX_PARADAS = 5;
+
 type Props = {
   onRideActive: (ride: Ride) => void;
 };
@@ -44,6 +46,10 @@ type RideEstimate = {
   distanceKm: number;
   durationMin: number;
   fare: number;
+  routeFare: number;
+  stopsCount: number;
+  stopFee: number;
+  stopsFee: number;
   routePoints: Array<{ latitude: number; longitude: number }>;
 };
 
@@ -53,7 +59,9 @@ export default function HomeScreen({ onRideActive }: Props) {
   // Mapa movel: comeca recolhido; ao escolher o destino expande; o passageiro pode alternar pela alca.
   const [mapaManual, setMapaManual] = useState<boolean | null>(null);
   // A busca de endereco abre numa tela propria (o teclado nao mexe no tamanho da tela do mapa).
-  const [busca, setBusca] = useState<null | 'origem' | 'destino'>(null);
+  const [busca, setBusca] = useState<null | 'origem' | 'destino' | 'parada'>(null);
+  // Paradas no caminho (na ordem em que o passageiro quer passar). Cada parada soma um adicional ao valor.
+  const [stops, setStops] = useState<GeocodeResult[]>([]);
   const [region, setRegion] = useState(() => regiaoPadrao());
   const [pickupPoint, setPickupPoint] = useState<{ latitude: number; longitude: number } | null>(
     null,
@@ -121,13 +129,13 @@ export default function HomeScreen({ onRideActive }: Props) {
 
   const mapRegion = useMemo(
     () =>
-      destinationPoint ? boundsForPoints([activePickup, destinationPoint]) : region,
-    [destinationPoint, activePickup, region],
+      destinationPoint ? boundsForPoints([activePickup, ...stops, destinationPoint]) : region,
+    [destinationPoint, activePickup, stops, region],
   );
 
   const fitCoords = useMemo(
-    () => (destinationPoint ? [activePickup, destinationPoint] : undefined),
-    [destinationPoint, activePickup],
+    () => (destinationPoint ? [activePickup, ...stops, destinationPoint] : undefined),
+    [destinationPoint, activePickup, stops],
   );
 
   const resolveCityAt = async (
@@ -489,6 +497,7 @@ export default function HomeScreen({ onRideActive }: Props) {
           origin_lng: origin.longitude,
           destination_lat: destinationPoint.latitude,
           destination_lng: destinationPoint.longitude,
+          stops: stops.map((p) => ({ lat: p.latitude, lng: p.longitude, address: p.label })),
         });
 
         if (cancelled) return;
@@ -497,6 +506,10 @@ export default function HomeScreen({ onRideActive }: Props) {
           distanceKm: estimate.distance_km,
           durationMin: estimate.duration_min,
           fare: estimate.estimated_fare,
+          routeFare: estimate.route_fare ?? estimate.estimated_fare,
+          stopsCount: estimate.stops_count ?? 0,
+          stopFee: estimate.stop_fee ?? 0,
+          stopsFee: estimate.stops_fee ?? 0,
           routePoints: estimate.coordinates?.length
             ? estimate.coordinates
             : buildRoutePoints(origin, destinationPoint),
@@ -515,7 +528,7 @@ export default function HomeScreen({ onRideActive }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [city, destinationPoint, pickupPoint, activePickup.latitude, activePickup.longitude]);
+  }, [city, destinationPoint, stops, pickupPoint, activePickup.latitude, activePickup.longitude]);
 
   const selectOrigin = async (item: GeocodeResult) => {
     escolhaRecenteRef.current = Date.now();
@@ -549,7 +562,19 @@ export default function HomeScreen({ onRideActive }: Props) {
     setPickupLabel(label);
   };
 
+  const moveStop = (index: number, delta: number) => {
+    setStops((lista) => {
+      const alvo = index + delta;
+      if (alvo < 0 || alvo >= lista.length) return lista;
+      const nova = [...lista];
+      [nova[index], nova[alvo]] = [nova[alvo], nova[index]];
+      return nova;
+    });
+  };
+  const removeStop = (index: number) => setStops((lista) => lista.filter((_, i) => i !== index));
+
   const clearDestination = () => {
+    setStops([]);
     setMapaManual(null);
     setDestination('');
     setDestinationPoint(null);
@@ -588,6 +613,9 @@ export default function HomeScreen({ onRideActive }: Props) {
         destination_lat: destinationPoint.latitude,
         destination_lng: destinationPoint.longitude,
         destination_address: destinationPoint.label,
+        ...(stops.length
+          ? { stops: stops.map((p) => ({ lat: p.latitude, lng: p.longitude, address: p.label })) }
+          : {}),
       });
       onRideActive(ride);
     } catch (e: unknown) {
@@ -611,6 +639,9 @@ export default function HomeScreen({ onRideActive }: Props) {
           {destinationPoint ? (
             <>
               <AppMarker coordinate={activePickup} title="Embarque" variant="origin" />
+              {stops.map((p, i) => (
+                <AppMarker key={`${p.latitude},${p.longitude},${i}`} coordinate={p} title={`Parada ${i + 1}`} variant="origin" />
+              ))}
               <AppMarker
                 coordinate={destinationPoint}
                 title="Destino"
@@ -674,6 +705,28 @@ export default function HomeScreen({ onRideActive }: Props) {
           <Text style={styles.gpsHint}>● Sua localização atual · toque para trocar</Text>
         ) : null}
 
+        {stops.map((p, i) => (
+          <View key={`${p.latitude},${p.longitude},${i}`} style={styles.routeRow}>
+            <View style={[styles.routeBadge, styles.routeBadgeStop]}>
+              <Text style={styles.routeBadgeText}>{i + 1}ª</Text>
+            </View>
+            <View style={styles.routeInputWrap}>
+              <Text style={styles.routeFakeText} numberOfLines={1}>{p.label}</Text>
+              <View style={styles.stopActions}>
+                <Pressable disabled={i === 0} style={[styles.stopBtn, i === 0 && styles.stopBtnOff]} onPress={() => moveStop(i, -1)} hitSlop={6}>
+                  <Text style={styles.stopBtnText}>▲</Text>
+                </Pressable>
+                <Pressable disabled={i === stops.length - 1} style={[styles.stopBtn, i === stops.length - 1 && styles.stopBtnOff]} onPress={() => moveStop(i, 1)} hitSlop={6}>
+                  <Text style={styles.stopBtnText}>▼</Text>
+                </Pressable>
+                <Pressable style={styles.stopBtn} onPress={() => removeStop(i)} hitSlop={6}>
+                  <Text style={styles.stopBtnText}>✕</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        ))}
+
         <View style={styles.routeRow}>
           <View style={[styles.routeBadge, styles.routeBadgeTo]}>
             <Text style={styles.routeBadgeText}>Para</Text>
@@ -691,6 +744,14 @@ export default function HomeScreen({ onRideActive }: Props) {
             ) : null}
           </View>
         </View>
+        {destinationPoint && stops.length < MAX_PARADAS ? (
+          <Pressable style={styles.addStop} onPress={() => setBusca('parada')}>
+            <Text style={styles.addStopText}>+ Adicionar parada</Text>
+            {fareEstimate && fareEstimate.stopFee > 0 ? (
+              <Text style={styles.addStopHint}>+ {formatBrl(fareEstimate.stopFee)} por parada</Text>
+            ) : null}
+          </Pressable>
+        ) : null}
         {operatingCities.length > 0 && !destinationPoint ? (
           <View style={styles.cityPicker}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -724,8 +785,8 @@ export default function HomeScreen({ onRideActive }: Props) {
       </ScrollView>
       {busca ? (
         <BuscaEnderecoTela
-          titulo={busca === 'origem' ? 'Onde você está?' : 'Para onde?'}
-          placeholder={busca === 'origem' ? 'Digite o endereço de embarque' : 'Rua, hospital, mercado, farmácia...'}
+          titulo={busca === 'origem' ? 'Onde você está?' : busca === 'parada' ? 'Onde é a parada?' : 'Para onde?'}
+          placeholder={busca === 'origem' ? 'Digite o endereço de embarque' : busca === 'parada' ? 'Endereço da parada no caminho' : 'Rua, hospital, mercado, farmácia...'}
           near={activePickup}
           cityId={city?.id}
           onClose={() => setBusca(null)}
@@ -734,6 +795,7 @@ export default function HomeScreen({ onRideActive }: Props) {
             const qual = busca;
             setBusca(null);
             if (qual === 'origem') void selectOrigin(item);
+            else if (qual === 'parada') setStops((lista) => (lista.length >= MAX_PARADAS ? lista : [...lista, item]));
             else void selectDestination(item);
           }}
         />
@@ -747,6 +809,14 @@ export default function HomeScreen({ onRideActive }: Props) {
               <Text style={styles.fareMeta}>
                 {fareEstimate.distanceKm.toFixed(1).replace('.', ',')} km · ~{fareEstimate.durationMin} min
               </Text>
+              {fareEstimate.stopsCount > 0 ? (
+                <>
+                  <Text style={styles.fareMeta}>Trajeto completo: {formatBrl(fareEstimate.routeFare)}</Text>
+                  <Text style={styles.fareMeta}>
+                    {fareEstimate.stopsCount === 1 ? '1 parada' : `${fareEstimate.stopsCount} paradas`} ({fareEstimate.stopsCount} × {formatBrl(fareEstimate.stopFee)}): {formatBrl(fareEstimate.stopsFee)}
+                  </Text>
+                </>
+              ) : null}
             </View>
             <Text style={styles.fareValue}>{formatBrl(fareEstimate.fare)}</Text>
           </View>
@@ -903,6 +973,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
+  routeBadgeStop: { backgroundColor: theme.mint },
+  stopActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  stopBtn: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.paper },
+  stopBtnOff: { opacity: 0.3 },
+  stopBtnText: { fontSize: 13, fontWeight: '700', color: theme.ink },
+  addStop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, paddingHorizontal: 4 },
+  addStopText: { fontSize: 14, fontWeight: '700', color: '#0B6E62' },
+  addStopHint: { fontSize: 12, color: theme.textSecondary },
   fareTitle: { fontSize: 12, color: '#0B6E62', fontWeight: '600' },
   fareValue: { fontSize: 22, fontWeight: '700', color: theme.ink },
   fareMeta: { fontSize: 12, color: theme.textSecondary, marginTop: 2 },
