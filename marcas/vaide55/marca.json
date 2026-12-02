@@ -9,17 +9,20 @@
       "nome": "Vai de 55",
       "pacote": "com.vaide55.passageiro",
       "eas_project_id": "d04677c4-5359-41cd-9eb2-0ee74d425d3c",
-      "versao_codigo": 20
+      "versao_codigo": 21,
+      "build_ios": 4
     },
     "motorista": {
       "nome": "Vai de 55 Motorista",
       "pacote": "com.vaide55.motorista",
       "eas_project_id": "c22aa6c8-34a7-4038-8f1b-8cf1b5bb86ea",
-      "versao_codigo": 16
+      "versao_codigo": 17,
+      "build_ios": 4
     }
   },
   "assets": {
     "icone": "assets/icone.png",
+    "icone_ios": "assets/icone-ios-1024.png",
     "icone_adaptativo": "assets/icone-adaptativo.png",
     "splash": "assets/splash.png",
     "logo": "assets/logo-amarela-original-transparente.png",
@@ -29,7 +32,7 @@
   },
   "lojas": {
     "android": true,
-    "ios": false
+    "ios": true
   },
   "observacoes": "Identidade vinda da pasta de identidade visual do dono (13/11/2026). Contatos e textos legais: a preencher pelo dono. Nomes nas lojas a confirmar.",
   "tagline": "Viu passar? Só chamar!",

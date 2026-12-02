@@ -38,14 +38,15 @@
           "locationWhenInUsePermission": "Precisamos da sua localização para receber corridas próximas.",
           "locationAlwaysAndWhenInUsePermission": "Precisamos da sua localização, mesmo com a tela bloqueada, para você continuar disponível e receber corridas enquanto estiver online.",
           "isAndroidBackgroundLocationEnabled": true,
-          "isAndroidForegroundServiceEnabled": true
+          "isAndroidForegroundServiceEnabled": true,
+          "isIosBackgroundLocationEnabled": true,
+          "locationAlwaysPermission": "Precisamos da sua localização, mesmo com a tela bloqueada, para você continuar disponível e receber corridas enquanto estiver online."
         }
       ],
       [
         "expo-build-properties",
         {
           "android": {
-            "kotlinVersion": "1.9.25",
             "targetSdkVersion": 36
           }
         }
@@ -54,9 +55,17 @@
         "expo-image-picker",
         {
           "photosPermission": "Precisamos acessar suas fotos para você enviar a CNH.",
-          "cameraPermission": "Precisamos da câmera para você fotografar a CNH."
+          "cameraPermission": "Precisamos da câmera para você fotografar a CNH.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
         }
       ]
-    ]
+    ],
+    "newArchEnabled": false
   }
 }

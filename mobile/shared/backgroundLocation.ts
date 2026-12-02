@@ -45,7 +45,10 @@ export async function iniciarLocalizacaoSegundoPlano(): Promise<boolean> {
       const seguir = await new Promise<boolean>((resolve) => {
         Alert.alert(
           'Localização em segundo plano',
-          'O Vai de 55 Motorista coleta a sua localização para enviar corridas próximas e mostrar ao passageiro onde você está, mesmo com o app fechado ou a tela bloqueada, enquanto você estiver online. Ao ficar offline, a coleta para.\n\nNa próxima tela escolha "Permitir o tempo todo" e depois volte ao app.',
+          'O Vai de 55 Motorista coleta a sua localização para enviar corridas próximas e mostrar ao passageiro onde você está, mesmo com o app fechado ou a tela bloqueada, enquanto você estiver online. Ao ficar offline, a coleta para.\n\n' +
+            (Platform.OS === 'ios'
+              ? 'Em seguida escolha "Mudar para Permitir Sempre" (ou, em Ajustes > Localização, a opção "Sempre").'
+              : 'Na próxima tela escolha "Permitir o tempo todo" e depois volte ao app.'),
           [
             { text: 'Agora não', style: 'cancel', onPress: () => resolve(false) },
             { text: 'Continuar', onPress: () => resolve(true) },

@@ -9,7 +9,8 @@ let tokenAtual: string | null = null;
 // Notificação recebida com o app aberto também aparece (banner + som).
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
-    shouldShowAlert: true,
+    shouldShowBanner: true,
+    shouldShowList: true,
     shouldPlaySound: true,
     shouldSetBadge: false,
   }),

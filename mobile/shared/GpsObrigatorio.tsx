@@ -59,6 +59,10 @@ export default function GpsObrigatorio({ children }: { children: React.ReactNode
   };
 
   const ligarGps = async () => {
+    if (Platform.OS === 'ios') {
+      await Linking.openSettings().catch(() => undefined);
+      return;
+    }
     try {
       // No Android abre a janelinha "Ativar localização?" do próprio sistema.
       await Location.enableNetworkProviderAsync();

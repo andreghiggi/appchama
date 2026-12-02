@@ -1,7 +1,8 @@
 {
   "cli": {
     "version": ">= 12.0.0",
-    "appVersionSource": "local"
+    "appVersionSource": "local",
+    "promptToConfigurePushNotifications": false
   },
   "build": {
     "base": {},
@@ -13,7 +14,10 @@
       "android": {
         "buildType": "app-bundle"
       },
-      "environment": "production"
+      "environment": "production",
+      "ios": {
+        "image": "sdk-54"
+      }
     },
     "vaide55-teste": {
       "extends": "base",
@@ -46,12 +50,28 @@
         "buildType": "apk"
       },
       "environment": "preview"
+    },
+    "vaide55-ios-simulador": {
+      "extends": "vaide55",
+      "ios": {
+        "simulator": true
+      }
     }
   },
   "submit": {
     "producao": {
       "android": {
         "track": "internal"
+      }
+    },
+    "vaide55": {
+      "ios": {
+        "ascAppId": "6841072050",
+        "appleTeamId": "733PU77L32",
+        "language": "pt-BR",
+        "ascApiKeyPath": "C:/Android/keys/AuthKey_B3SQW39J64.p8",
+        "ascApiKeyId": "B3SQW39J64",
+        "ascApiKeyIssuerId": "38e89705-eded-4cc4-b9a1-cb31194560ca"
       }
     }
   }
