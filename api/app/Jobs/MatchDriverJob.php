@@ -15,6 +15,11 @@ use Illuminate\Support\Facades\Cache;
  * Oferta a corrida a um motorista por vez sem bloquear o worker: cada execução
  * entrega uma oferta e reagenda a si mesma para o fim da janela. O $offerSeq
  * descarta execuções agendadas que foram superadas por uma recusa imediata.
+ *
+ * Raio progressivo: começa só com motoristas a até 2 km da origem e, quando todos
+ * os desse raio já foram abordados sem aceite, passa para 3 km, 4 km e assim por
+ * diante. Sem ninguém no limite, a corrida continua pendente (recomeçando do raio
+ * inicial) até o passageiro cancelar; não existe mais "sem motoristas" por tempo.
  */
 class MatchDriverJob implements ShouldQueue
 {
@@ -22,11 +27,18 @@ class MatchDriverJob implements ShouldQueue
 
     public const OFFER_WINDOW_SECONDS = 45;
 
-    private const MAX_SEARCH_SECONDS = 180;
+    public const START_RADIUS_KM = 2;
+
+    public const RADIUS_STEP_KM = 1;
+
+    public const MAX_RADIUS_KM = 50;
+
+    /** Rede de segurança: corrida abandonada (passageiro sumiu sem cancelar) deixa de ser procurada depois disso. */
+    private const ABANDON_AFTER_HOURS = 6;
 
     private const RETRY_SECONDS = 8;
 
-    private const STATE_TTL = 600;
+    private const STATE_TTL = 8 * 3600;
 
     public function __construct(public string $rideId, public int $offerSeq = 0)
     {
@@ -54,13 +66,13 @@ class MatchDriverJob implements ShouldQueue
             return;
         }
 
-        $startedAt = (int) Cache::remember($this->startedKey(), self::STATE_TTL, fn () => now()->timestamp);
-
-        if (now()->timestamp - $startedAt >= self::MAX_SEARCH_SECONDS) {
+        if ($ride->requested_at && $ride->requested_at->lt(now()->subHours(self::ABANDON_AFTER_HOURS))) {
             $this->giveUp($ride, $offerService);
 
             return;
         }
+
+        $this->renewState();
 
         $candidate = $this->nextCandidate($ride, $locationService, $offerService);
 
@@ -83,9 +95,10 @@ class MatchDriverJob implements ShouldQueue
     }
 
     /**
-     * Escolhe o próximo motorista ainda não abordado nesta rodada. Ao esgotar a
-     * lista, reinicia a rodada para dar nova chance a quem perdeu a janela por
-     * estar com o app em segundo plano.
+     * Escolhe o próximo motorista ainda não abordado, do mais perto para o mais
+     * longe, ampliando o raio de 2 km em 2 km... até o limite. Ao esgotar o limite,
+     * reinicia a rodada (volta ao raio inicial) para dar nova chance a quem perdeu
+     * a janela por estar com o app em segundo plano.
      */
     private function nextCandidate(
         Ride $ride,
@@ -95,16 +108,19 @@ class MatchDriverJob implements ShouldQueue
         $offered = (array) Cache::get($this->offeredKey(), []);
         $declined = $offerService->declinedBy($this->rideId);
 
-        $pick = function () use ($ride, $locationService, $declined, &$offered): ?array {
-            foreach ($locationService->findNearby($ride->city_id, (float) $ride->origin_lat, (float) $ride->origin_lng) as $candidate) {
-                $driverId = $candidate['driver']->user_id;
+        $nearby = $locationService->findNearby($ride->city_id, (float) $ride->origin_lat, (float) $ride->origin_lng, self::MAX_RADIUS_KM);
+        usort($nearby, fn (array $a, array $b) => $a['distance_km'] <=> $b['distance_km']);
 
-                if (in_array($driverId, $declined, true)) {
-                    continue;
-                }
+        $pick = function () use ($nearby, $declined, &$offered): ?array {
+            for ($radius = self::START_RADIUS_KM; $radius <= self::MAX_RADIUS_KM; $radius += self::RADIUS_STEP_KM) {
+                foreach ($nearby as $candidate) {
+                    $driverId = $candidate['driver']->user_id;
 
-                if (! in_array($driverId, $offered, true)) {
-                    return $candidate;
+                    if ($candidate['distance_km'] > $radius || in_array($driverId, $declined, true) || in_array($driverId, $offered, true)) {
+                        continue;
+                    }
+
+                    return $candidate + ['radius_km' => $radius];
                 }
             }
 
@@ -119,6 +135,8 @@ class MatchDriverJob implements ShouldQueue
         }
 
         if (! $candidate) {
+            Cache::put($this->offeredKey(), $offered, self::STATE_TTL);
+
             return null;
         }
 
@@ -126,6 +144,16 @@ class MatchDriverJob implements ShouldQueue
         Cache::put($this->offeredKey(), $offered, self::STATE_TTL);
 
         return $candidate;
+    }
+
+    /** Mantém vivo o estado da busca enquanto a corrida estiver pendente (espera sem limite de minutos). */
+    private function renewState(): void
+    {
+        foreach ([$this->offeredKey(), $this->seqKey()] as $key) {
+            if (Cache::has($key)) {
+                Cache::put($key, Cache::get($key), self::STATE_TTL);
+            }
+        }
     }
 
     /** Zera a memória da busca (janela de 3 min, quem já foi abordado) para uma nova rodada da mesma corrida. */
