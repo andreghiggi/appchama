@@ -9,21 +9,46 @@ class FareCalculatorService
 {
     public function __construct(private MapboxService $mapbox) {}
 
-    public function estimate(float $originLat, float $originLng, float $destLat, float $destLng, City $city): array
+    /**
+     * @param  list<array{lat: float, lng: float, address?: ?string}>  $stops  paradas no caminho, na ordem
+     */
+    public function estimate(float $originLat, float $originLng, float $destLat, float $destLng, City $city, array $stops = []): array
     {
-        $route = $this->mapbox->directions($originLat, $originLng, $destLat, $destLng);
+        $stops = array_values($stops);
+        if ($stops === []) {
+            $route = $this->mapbox->directions($originLat, $originLng, $destLat, $destLng);
+        } else {
+            $pontos = [[$originLat, $originLng]];
+            foreach ($stops as $stop) {
+                $pontos[] = [(float) $stop['lat'], (float) $stop['lng']];
+            }
+            $pontos[] = [$destLat, $destLng];
+            $route = $this->mapbox->directionsVia($pontos);
+        }
 
+        // so conta o trajeto do passageiro (origem -> paradas -> destino); o deslocamento do motorista ate ele nao entra
         $distanceKm = $route['distance_km'];
         $durationMin = $route['duration_min'];
-        $fare = $this->calculate($city, $distanceKm, $durationMin);
+        $routeFare = $this->calculate($city, $distanceKm, $durationMin);
+        $stopsFee = $this->stopsFee($city, count($stops));
 
         return [
             'distance_km' => $distanceKm,
             'duration_min' => $durationMin,
-            'estimated_fare' => $fare,
+            'route_fare' => $routeFare,
+            'stops_count' => count($stops),
+            'stop_fee' => round((float) ($city->stop_fee ?? 3), 2),
+            'stops_fee' => $stopsFee,
+            'estimated_fare' => round($routeFare + $stopsFee, 2),
             'polyline' => $route['polyline'],
             'coordinates' => $route['coordinates'],
         ];
+    }
+
+    /** Adicional das paradas: quantidade x valor da parada da cidade (configuravel no painel). */
+    public function stopsFee(City $city, int $count): float
+    {
+        return round(max(0, $count) * (float) ($city->stop_fee ?? 3), 2);
     }
 
     public function calculateFinal(City $city, float $distanceKm, float $durationMin): float
@@ -53,9 +78,13 @@ class FareCalculatorService
     }
 
     /**
-     * Valor da distância. Sem faixas: km x valor por km. Com faixas (progressivo, como imposto de renda): cada km é
-     * cobrado pelo valor da faixa em que ele cai. Ex.: R$ 4,00/km, a partir do km 5 R$ 3,50, a partir do km 10 R$ 3,00:
-     * 12 km = 5x4,00 + 5x3,50 + 2x3,00 = R$ 43,50. Não há "degrau": o preço total só cresce com a distância.
+     * Valor da distância, conforme o modo da cidade.
+     *
+     * progressive ("degrau", como taxímetro): cada km é cobrado pelo valor da faixa em que ele cai. Ex.: R$ 4,00/km, a
+     * partir do km 5 R$ 3,50, a partir do km 10 R$ 3,00: 12 km = 5x4,00 + 5x3,50 + 2x3,00 = R$ 43,50.
+     *
+     * flat ("parelho"): a faixa da distância TOTAL vale para todos os km. O km exato do limite fica na faixa de baixo
+     * (6 km ainda paga a faixa de até 6 km; 6,1 km já paga a seguinte).
      */
     public function distanceCharge(City $city, float $km): float
     {
@@ -64,6 +93,16 @@ class FareCalculatorService
         $faixas = $this->tiers($city);
 
         if ($faixas === []) {
+            return $km * $preco;
+        }
+
+        if (($city->fare_mode ?? 'progressive') === 'flat') {
+            foreach ($faixas as $faixa) {
+                if ($km > $faixa['from_km']) {
+                    $preco = $faixa['price'];
+                }
+            }
+
             return $km * $preco;
         }
 

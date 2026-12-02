@@ -64,6 +64,63 @@ class MapboxService
     }
 
     /**
+     * Rota passando por varios pontos, na ordem (origem, paradas..., destino).
+     *
+     * @param  list<array{0: float, 1: float}>  $points  cada ponto é [lat, lng]
+     * @return array{distance_km: float, duration_min: int, polyline: ?string, coordinates: array<int, array{latitude: float, longitude: float}>}
+     */
+    public function directionsVia(array $points): array
+    {
+        $points = array_values($points);
+        if (count($points) <= 2) {
+            return $this->directions($points[0][0], $points[0][1], $points[count($points) - 1][0], $points[count($points) - 1][1]);
+        }
+
+        $token = config('services.mapbox.token');
+        $first = $points[0];
+        $last = $points[count($points) - 1];
+
+        if ($token) {
+            try {
+                $path = implode(';', array_map(fn ($p) => "{$p[1]},{$p[0]}", $points));
+                $response = Http::get("https://api.mapbox.com/directions/v5/mapbox/driving/{$path}", [
+                    'access_token' => $token,
+                    'geometries' => 'polyline6',
+                    'overview' => 'full',
+                ]);
+
+                $route = $response->successful() ? $response->json('routes.0') : null;
+                if ($route) {
+                    $polyline = $route['geometry'] ?? null;
+                    $coordinates = $polyline ? $this->decodePolyline6($polyline) : [];
+                    if (count($coordinates) >= 2) {
+                        return $this->normalizeDirectionsResult(
+                            round(($route['distance'] ?? 0) / 1000, 2),
+                            (int) ceil(($route['duration'] ?? 0) / 60),
+                            $polyline,
+                            $coordinates,
+                            $first[0], $first[1], $last[0], $last[1],
+                        );
+                    }
+                }
+            } catch (\Throwable $e) {
+                Log::warning('Mapbox directionsVia failed: '.$e->getMessage());
+            }
+        }
+
+        // sem Mapbox: soma das retas entre os pontos
+        $km = 0.0;
+        $coordinates = [];
+        for ($i = 0; $i < count($points) - 1; $i++) {
+            $km += $this->haversine($points[$i][0], $points[$i][1], $points[$i + 1][0], $points[$i + 1][1]);
+            $coordinates[] = ['latitude' => $points[$i][0], 'longitude' => $points[$i][1]];
+        }
+        $coordinates[] = ['latitude' => $last[0], 'longitude' => $last[1]];
+
+        return $this->normalizeDirectionsResult(round($km, 2), (int) ceil(max($km, 0.05) / 0.5), null, $coordinates, $first[0], $first[1], $last[0], $last[1]);
+    }
+
+    /**
      * @return array{results: list<array{latitude: float, longitude: float, label: string}>, filtered_count: int, mapbox_count: int}
      */
     public function searchWithMeta(
