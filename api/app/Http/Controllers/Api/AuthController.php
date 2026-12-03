@@ -174,6 +174,7 @@ class AuthController extends Controller
         // tudo conferido ANTES do codigo, para nao gasta-lo a toa
         abort_unless($user, 422, 'Não encontramos uma conta com este telefone.');
         abort_if($user->status === 'blocked', 403, 'Conta bloqueada. Fale com o suporte.');
+        abort_if($user->semCadastroDeMotorista(), 422, 'Seu cadastro de motorista está incompleto. Toque em criar cadastro e envie os dados novamente.');
         abort_if(
             $user->role === 'driver' && $user->driver?->registration_source !== 'app',
             422,

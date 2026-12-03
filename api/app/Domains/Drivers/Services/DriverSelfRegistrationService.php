@@ -19,9 +19,9 @@ class DriverSelfRegistrationService
     {
         $tenant = Tenant::query()->where('slug', $tenantSlug)->firstOrFail();
 
-        if (User::query()->where('tenant_id', $tenant->id)->where('phone', $data['phone'])->where('role', 'driver')->exists()) {
-            abort(422, 'Já existe um cadastro de motorista com este telefone. Entre com sua senha.');
-        }
+        $anterior = User::contaDeMotorista($tenant->id, $data['phone']);
+        abort_if($anterior && ! $anterior->semCadastroDeMotorista(), 422, 'Já existe um cadastro de motorista com este telefone. Entre com sua senha.');
+        abort_if($anterior?->status === 'blocked', 403, 'Conta bloqueada. Fale com o suporte.');
 
         abort_if(User::telefoneDePassageiro($tenant->id, $data['phone']), 422, User::AVISO_TELEFONE_DE_PASSAGEIRO);
 
@@ -34,16 +34,15 @@ class DriverSelfRegistrationService
 
         $path = $cnhDocument->store('driver-cnh/'.$tenant->id, 'local');
 
-        return DB::transaction(function () use ($data, $tenant, $city, $path): User {
-            $user = User::query()->create([
+        return DB::transaction(function () use ($data, $tenant, $city, $path, $anterior): User {
+            $user = $anterior ?? new User([
                 'id' => (string) Str::uuid(),
                 'tenant_id' => $tenant->id,
-                'name' => $data['name'],
                 'phone' => $data['phone'],
-                'password' => $data['password'],
                 'role' => 'driver',
-                'status' => 'pending',
             ]);
+            $user->fill(['name' => $data['name'], 'password' => $data['password'], 'status' => 'pending'])->save();
+            $user->tokens()->delete();
 
             $driver = Driver::query()->create([
                 'user_id' => $user->id,
