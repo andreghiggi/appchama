@@ -25,6 +25,7 @@ Route::prefix('v1')->middleware(['tenant'])->group(function () {
     Route::post('/auth/password/reset', [AuthController::class, 'resetPassword'])->middleware('throttle:otp-verify');
     Route::post('/auth/driver/register', [AuthController::class, 'driverRegister']);
     Route::get('/cities', [CityController::class, 'index']);
+    Route::get('/terms/{role}', [\App\Http\Controllers\Api\TermsController::class, 'show']);
     Route::get('/cities/nearby', [CityController::class, 'nearby']);
     Route::get('/cities/nearest', [CityController::class, 'nearest']);
     Route::get('/geocode/reverse', [GeocodeController::class, 'reverse']);
@@ -38,6 +39,8 @@ Route::prefix('v1')->middleware(['tenant'])->group(function () {
         Route::delete('/account', [\App\Http\Controllers\Api\AccountController::class, 'destroy'])->middleware('throttle:5,1');
         Route::put('/auth/password', [AuthController::class, 'setPassword'])->middleware('throttle:10,1');
 
+        Route::get('/terms-status', [\App\Http\Controllers\Api\TermsController::class, 'status']);
+        Route::post('/terms-accept', [\App\Http\Controllers\Api\TermsController::class, 'accept']);
         Route::get('/rides', [RideController::class, 'index']);
         Route::get('/rides/estimate', [RideController::class, 'estimate']);
         Route::get('/rides/active', [RideController::class, 'active']);
@@ -47,6 +50,8 @@ Route::prefix('v1')->middleware(['tenant'])->group(function () {
         Route::post('/rides/{ride}/decline', [RideController::class, 'decline']);
         Route::post('/rides/{ride}/arrive', [RideController::class, 'arrive']);
         Route::post('/rides/{ride}/start', [RideController::class, 'start']);
+        Route::post('/rides/{ride}/stops/{index}/arrive', [RideController::class, 'arriveStop'])->whereNumber('index');
+        Route::post('/rides/{ride}/stops/{index}/depart', [RideController::class, 'departStop'])->whereNumber('index');
         Route::post('/rides/{ride}/complete', [RideController::class, 'complete']);
         Route::post('/rides/{ride}/cancel', [RideController::class, 'cancel']);
         Route::get('/rides/{ride}/extras', [RideExtraController::class, 'index']);

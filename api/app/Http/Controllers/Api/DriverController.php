@@ -58,7 +58,7 @@ class DriverController extends Controller
             ->where('online', true)
             ->where('background_check_status', 'approved')
             ->whereNotNull('current_lat')
-            ->where('last_location_at', '>=', now()->subMinutes(3))
+            ->where('last_location_at', '>=', now()->subMinutes(10)) // carro parado manda localizacao mais devagar; 3 min escondia motorista online
             ->whereBetween('current_lat', [$lat - $dLat, $lat + $dLat])
             ->whereBetween('current_lng', [$lng - $dLng, $lng + $dLng])
             ->limit(30)
@@ -81,6 +81,7 @@ class DriverController extends Controller
     {
         $driver = $request->user()->driver;
         abort_unless($driver, 403);
+        app(\App\Domains\Auth\Services\TermsService::class)->assertAccepted($request->user());
 
         $data = $request->validate([
             'lat' => 'sometimes|numeric',

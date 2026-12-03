@@ -38,6 +38,12 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
+  /** Termos de uso: o usuário logado já aceitou a versão atual? (traz o texto para ler) */
+  termsStatus: () => request<{ accepted: boolean; version: string; text: string; name: string }>('/terms-status'),
+  /** Aceite em duas etapas: "li e concordo" (agree + horário) e o próprio nome digitado. */
+  acceptTerms: (payload: { version: string; step1_at: string; signed_name: string }) =>
+    request<{ accepted: boolean }>('/terms-accept', { method: 'POST', body: JSON.stringify({ agree: true, ...payload }) }),
+
   deleteAccount: () => request<{ message: string }>('/account', { method: 'DELETE', body: JSON.stringify({ confirm: 'EXCLUIR' }) }),
 
   sendOtp: (phone: string, intent?: 'register' | 'login', role?: 'passenger' | 'driver') =>
@@ -270,11 +276,16 @@ export const api = {
     origin_lng: number;
     destination_lat: number;
     destination_lng: number;
+    stops?: Array<{ lat: number; lng: number; address?: string | null }>;
   }) =>
     request<{
       distance_km: number;
       duration_min: number;
       estimated_fare: number;
+      route_fare?: number;
+      stops_count?: number;
+      stop_fee?: number;
+      stops_fee?: number;
       polyline: string | null;
       coordinates: Array<{ latitude: number; longitude: number }>;
     }>('/rides/estimate?' + new URLSearchParams({
@@ -283,7 +294,13 @@ export const api = {
       origin_lng: String(payload.origin_lng),
       destination_lat: String(payload.destination_lat),
       destination_lng: String(payload.destination_lng),
+      ...(payload.stops?.length ? { stops: JSON.stringify(payload.stops) } : {}),
     })),
+
+  /** Motorista: "cheguei na parada" (n começa em 0). */
+  arriveStop: (id: string, n: number) => request<Ride>(`/rides/${id}/stops/${n}/arrive`, { method: 'POST' }),
+  /** Motorista: "seguir para a próxima" (sai da parada n). */
+  departStop: (id: string, n: number) => request<Ride>(`/rides/${id}/stops/${n}/depart`, { method: 'POST' }),
 
   cancelRide: (id: string, reason?: string) =>
     request(`/rides/${id}/cancel`, {
@@ -318,6 +335,9 @@ export const api = {
         cancel_url: options?.cancel_url,
       }),
     }),
+
+  /** Desfaz a forma de pagamento escolhida (cartão/Pix pendente ou "pagar ao motorista") para escolher outra. */
+  cancelRidePayment: (id: string) => request<RidePaymentInfo>(`/rides/${id}/payment/cancel`, { method: 'POST' }),
 
   choosePaymentMethod: (id: string, method: 'direct_driver') =>
     request<RidePaymentInfo>(`/rides/${id}/payment-method`, { method: 'POST', body: JSON.stringify({ method }) }),

@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { TelaSegura } from '../shared/TelaSegura';
 import AvisoAtualizacao from '../shared/AvisoAtualizacao';
+import TermsGate from '../shared/TermsGate';
 import GpsObrigatorio from '../shared/GpsObrigatorio';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import LoginScreen from './src/screens/LoginScreen';
@@ -191,6 +192,15 @@ function MainApp() {
   );
 }
 
+function Termos({ children }: { children: React.ReactNode }) {
+  const { user, logout } = useAuth();
+  return (
+    <TermsGate logado={Boolean(user)} userId={user?.id} onLogout={logout}>
+      {children}
+    </TermsGate>
+  );
+}
+
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -199,7 +209,9 @@ export default function App() {
           <NavigationContainer>
             <StatusBar style="light" />
             <GpsObrigatorio>
-              <MainApp />
+              <Termos>
+                <MainApp />
+              </Termos>
             </GpsObrigatorio>
             <AvisoAtualizacao app="passenger" />
           </NavigationContainer>

@@ -98,6 +98,20 @@ export default function PaymentScreen({ ride: initial, onPaid }: Props) {
     }
   };
 
+  // Escolheu a forma errada sem querer: desfaz e volta a mostrar todas as opções.
+  const [trocando, setTrocando] = useState(false);
+  const trocarForma = async () => {
+    setTrocando(true);
+    setError(null);
+    try {
+      setInfo(await api.cancelRidePayment(ride.id));
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Não foi possível trocar a forma de pagamento');
+    } finally {
+      setTrocando(false);
+    }
+  };
+
   const reabrirCartao = async () => {
     if (!info?.checkout_url) return;
     if (Platform.OS === 'web') window.open(info.checkout_url, '_blank');
@@ -163,6 +177,9 @@ export default function PaymentScreen({ ride: initial, onPaid }: Props) {
           <Text style={styles.waitHint}>
             Pague o motorista em dinheiro ou Pix pessoal. A corrida termina quando ele confirmar que recebeu. Esta tela atualiza sozinha.
           </Text>
+          <Pressable style={styles.copyBtn} onPress={trocarForma} disabled={trocando}>
+            <Text style={styles.copyBtnText}>{trocando ? 'Trocando...' : 'Escolher outra forma de pagamento'}</Text>
+          </Pressable>
         </View>
       ) : null}
 
@@ -209,6 +226,9 @@ export default function PaymentScreen({ ride: initial, onPaid }: Props) {
             </Pressable>
           ) : null}
           <Text style={styles.waitHint}>Aguardando confirmação do pagamento...</Text>
+          <Pressable style={styles.copyBtn} onPress={trocarForma} disabled={trocando}>
+            <Text style={styles.copyBtnText}>{trocando ? 'Trocando...' : 'Escolher outra forma de pagamento'}</Text>
+          </Pressable>
         </View>
       ) : null}
 
@@ -219,6 +239,9 @@ export default function PaymentScreen({ ride: initial, onPaid }: Props) {
           </Text>
           <Pressable style={styles.copyBtn} onPress={reabrirCartao}>
             <Text style={styles.copyBtnText}>Abrir a janela do cartão de novo</Text>
+          </Pressable>
+          <Pressable style={styles.copyBtn} onPress={trocarForma} disabled={trocando}>
+            <Text style={styles.copyBtnText}>{trocando ? 'Trocando...' : 'Escolher outra forma de pagamento'}</Text>
           </Pressable>
         </View>
       ) : null}

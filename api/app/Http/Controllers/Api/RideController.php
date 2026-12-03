@@ -12,6 +12,9 @@ use Illuminate\Http\Request;
 
 class RideController extends Controller
 {
+    /** Máximo de paradas no caminho (além do destino final). */
+    public const MAX_STOPS = 5;
+
     public function __construct(
         private RideService $rideService,
         private RideTrackingService $trackingService,
@@ -50,7 +53,13 @@ class RideController extends Controller
             'destination_lat' => 'required|numeric',
             'destination_lng' => 'required|numeric',
             'destination_address' => 'nullable|string|max:255',
+            'stops' => 'nullable|array|max:'.self::MAX_STOPS,
+            'stops.*.lat' => 'required_with:stops|numeric',
+            'stops.*.lng' => 'required_with:stops|numeric',
+            'stops.*.address' => 'nullable|string|max:255',
         ]);
+
+        app(\App\Domains\Auth\Services\TermsService::class)->assertAccepted($request->user());
 
         $city = \App\Models\City::query()->findOrFail($data['city_id']);
 
@@ -68,6 +77,9 @@ class RideController extends Controller
             null,
             'destino',
         );
+        foreach (array_values($data['stops'] ?? []) as $i => $stop) {
+            $this->serviceArea->assertWithinServiceArea((float) $stop['lat'], (float) $stop['lng'], $city, null, 'parada '.($i + 1));
+        }
 
         $ride = $this->rideService->request($request->user(), $data);
 
@@ -78,12 +90,22 @@ class RideController extends Controller
     {
         abort_unless($request->user()->isPassenger(), 403, 'Este telefone está cadastrado como motorista. Para pedir corridas, entre com uma conta de passageiro (outro telefone).');
 
+        // GET: as paradas vão em "stops" como JSON ([{"lat":..,"lng":..,"address":".."}, ...])
+        if (is_string($request->query('stops'))) {
+            $decodificadas = json_decode((string) $request->query('stops'), true);
+            $request->merge(['stops' => is_array($decodificadas) ? $decodificadas : []]);
+        }
+
         $data = $request->validate([
             'city_id' => 'required|uuid',
             'origin_lat' => 'required|numeric',
             'origin_lng' => 'required|numeric',
             'destination_lat' => 'required|numeric',
             'destination_lng' => 'required|numeric',
+            'stops' => 'nullable|array|max:'.self::MAX_STOPS,
+            'stops.*.lat' => 'required_with:stops|numeric',
+            'stops.*.lng' => 'required_with:stops|numeric',
+            'stops.*.address' => 'nullable|string|max:255',
         ]);
 
         $city = \App\Models\City::query()->findOrFail($data['city_id']);
@@ -102,6 +124,9 @@ class RideController extends Controller
             null,
             'destino',
         );
+        foreach (array_values($data['stops'] ?? []) as $i => $stop) {
+            $this->serviceArea->assertWithinServiceArea((float) $stop['lat'], (float) $stop['lng'], $city, null, 'parada '.($i + 1));
+        }
 
         $estimate = app(\App\Domains\Rides\Services\FareCalculatorService::class)->estimate(
             (float) $data['origin_lat'],
@@ -109,6 +134,7 @@ class RideController extends Controller
             (float) $data['destination_lat'],
             (float) $data['destination_lng'],
             $city,
+            array_values($data['stops'] ?? []),
         );
 
         return response()->json($estimate);
@@ -217,6 +243,20 @@ class RideController extends Controller
         $ride = $this->rideService->arrive($ride, $request->user());
 
         return response()->json($this->trackingService->mergeIntoRide($ride));
+    }
+
+    public function arriveStop(Ride $ride, int $index, Request $request): JsonResponse
+    {
+        abort_unless($request->user()->isDriver(), 403);
+
+        return response()->json($this->trackingService->mergeIntoRide($this->rideService->progressStop($ride, $request->user(), $index, 'arrive')));
+    }
+
+    public function departStop(Ride $ride, int $index, Request $request): JsonResponse
+    {
+        abort_unless($request->user()->isDriver(), 403);
+
+        return response()->json($this->trackingService->mergeIntoRide($this->rideService->progressStop($ride, $request->user(), $index, 'depart')));
     }
 
     public function start(Ride $ride, Request $request): JsonResponse

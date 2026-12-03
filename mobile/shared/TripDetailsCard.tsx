@@ -53,6 +53,18 @@ export default function TripDetailsCard({
         </View>
       ) : null}
 
+      {(ride.stops ?? []).map((stop, i) => (
+        <View key={`${stop.lat},${stop.lng},${i}`} style={styles.row}>
+          <View style={styles.dotBlack} />
+          <View style={styles.rowText}>
+            <Text style={styles.label}>Parada {i + 1}{stop.left_at ? ' · concluída' : stop.arrived_at ? ' · motorista chegou' : ''}</Text>
+            <Text style={styles.address} numberOfLines={2}>
+              {stop.address ?? 'Parada no caminho'}
+            </Text>
+          </View>
+        </View>
+      ))}
+
       {ride.destination_address ? (
         <View style={styles.row}>
           <View style={styles.dotRed} />

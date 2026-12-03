@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Cities\Schemas;
 
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
@@ -65,7 +66,7 @@ class CityForm
                     ])
                     ->columns(2),
                 Section::make('Tabela de preços')
-                    ->description('Bandeirada (valor fixo inicial), valor por km, por minuto e tarifa mínima.')
+                    ->description('Arrancada/bandeirada (valor fixo inicial), valor por km, por minuto, tarifa mínima e faixas de km. Exemplo Vai de 55: arrancada R$ 15,00 (já inclui os 3 primeiros km, então valor por km 0,00), faixas: a partir do km 3 → R$ 1,20; a partir do km 6 → R$ 2,20; a partir do km 10 → R$ 3,00.')
                     ->schema([
                         TextInput::make('base_fare')
                             ->label('Bandeirada (R$)')
@@ -95,6 +96,25 @@ class CityForm
                             ->minValue(0)
                             ->step(0.01)
                             ->prefix('R$'),
+                        TextInput::make('stop_fee')
+                            ->label('Valor de cada parada no caminho (R$)')
+                            ->helperText('Somado ao valor da corrida por cada parada que o passageiro incluir. O passageiro vê esse adicional antes de confirmar.')
+                            ->required()
+                            ->numeric()
+                            ->minValue(0)
+                            ->step(0.01)
+                            ->default(3.00)
+                            ->prefix('R$'),
+                        Select::make('fare_mode')
+                            ->label('Como as faixas de km são cobradas')
+                            ->options([
+                                'progressive' => 'Degrau (taxímetro): cada km pelo valor da faixa em que ele cai',
+                                'flat' => 'Parelho: a faixa da distância total vale para todos os km',
+                            ])
+                            ->default('progressive')
+                            ->required()
+                            ->helperText('Degrau: 8 km = 15,00 + 3×1,20 + 2×2,20 = R$ 23,00. Parelho: 8 km = 8×2,20 + 15,00 = R$ 32,60 (6 km exatos ainda ficam na faixa de baixo).')
+                            ->columnSpanFull(),
                         Repeater::make('km_tiers')
                             ->label('Preço por km menor em viagens longas (opcional)')
                             ->helperText('Cada linha diz: "a partir do km X, cada km passa a custar R$ Y". Vale só para os km que passam do ponto, sem degrau no preço. Exemplo: valor por km R$ 4,00; a partir do km 5 → R$ 3,50; a partir do km 10 → R$ 3,00. Uma viagem de 12 km = 5×4,00 + 5×3,50 + 2×3,00 = R$ 43,50 (mais bandeirada e minutos). Deixe vazio para cobrar o mesmo valor em todos os km.')

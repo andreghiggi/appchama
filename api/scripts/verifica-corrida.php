@@ -3,6 +3,7 @@
 // cadastro do motorista -> aprovacao -> login -> online; passageiro entra por codigo -> estima -> pede -> motorista aceita,
 // chega, inicia e finaliza. Tudo dentro de transacao (desfeito no fim).
 // Rodar: php artisan tinker scripts/verifica-corrida.php
+config(['app.terms_enforce' => false]); // a trava dos termos de uso e testada em verifica-preco-paradas.php
 use App\Models\{City, Driver, Ride, Tenant, User};
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;

@@ -41,7 +41,17 @@ class RideService
             $data['destination_lat'],
             $data['destination_lng'],
             $city,
+            $data['stops'] ?? [],
         );
+
+        $stops = array_map(fn (array $stop, int $i) => [
+            'order' => $i + 1,
+            'lat' => (float) $stop['lat'],
+            'lng' => (float) $stop['lng'],
+            'address' => $stop['address'] ?? null,
+            'arrived_at' => null,
+            'left_at' => null,
+        ], $data['stops'] ?? [], array_keys($data['stops'] ?? []));
 
         $ride = Ride::query()->create([
             'tenant_id' => $passenger->tenant_id,
@@ -54,6 +64,9 @@ class RideService
             'destination_lat' => $data['destination_lat'],
             'destination_lng' => $data['destination_lng'],
             'destination_address' => $data['destination_address'] ?? null,
+            'stops' => $stops === [] ? null : $stops,
+            'stops_count' => $estimate['stops_count'],
+            'stops_fee' => $estimate['stops_fee'],
             'estimated_fare' => $estimate['estimated_fare'],
             'distance_km' => $estimate['distance_km'],
             'requested_at' => now(),
@@ -80,6 +93,7 @@ class RideService
     public function accept(Ride $ride, User $driver): Ride
     {
         abort_unless($driver->isDriver(), 403);
+        app(\App\Domains\Auth\Services\TermsService::class)->assertAccepted($driver);
 
         $offeredRide = $this->offerService->getPending($driver->id);
         $tenant = $ride->tenant ?? $ride->load('tenant')->tenant;
@@ -327,6 +341,41 @@ class RideService
         }
         $anterior = Ride::query()->whereKey($ride->follows_ride_id)->first();
         abort_if($anterior && in_array($anterior->status, ['accepted', 'driver_arrived', 'in_progress'], true), 422, 'Finalize a corrida em andamento antes de ir para a próxima.');
+    }
+
+    /**
+     * Progresso das paradas no caminho, marcado pelo motorista durante a viagem.
+     * "arrive" = cheguei na parada; "depart" = seguir para a próxima (só depois de ter chegado).
+     * As paradas são percorridas na ordem: não dá para marcar a parada 2 sem ter saído da 1.
+     */
+    public function progressStop(Ride $ride, User $driver, int $index, string $action): Ride
+    {
+        $this->assertDriver($ride, $driver);
+        abort_unless($ride->status === 'in_progress', 422, 'As paradas só podem ser marcadas com a viagem em andamento.');
+
+        DB::transaction(function () use ($ride, $index, $action): void {
+            $locked = Ride::query()->whereKey($ride->id)->lockForUpdate()->firstOrFail();
+            $stops = array_values((array) ($locked->stops ?? []));
+            abort_unless(isset($stops[$index]), 422, 'Parada não encontrada.');
+
+            if ($index > 0) {
+                abort_unless(! empty($stops[$index - 1]['left_at']), 422, 'Siga para as paradas na ordem: conclua a anterior primeiro.');
+            }
+
+            if ($action === 'arrive') {
+                abort_unless(empty($stops[$index]['arrived_at']), 422, 'Você já marcou que chegou nesta parada.');
+                $stops[$index]['arrived_at'] = now()->toIso8601String();
+            } else {
+                abort_unless(! empty($stops[$index]['arrived_at']), 422, 'Marque "cheguei na parada" antes de seguir.');
+                abort_unless(empty($stops[$index]['left_at']), 422, 'Você já saiu desta parada.');
+                $stops[$index]['left_at'] = now()->toIso8601String();
+            }
+
+            $locked->update(['stops' => $stops]);
+            event(new RideStatusChanged($locked->fresh()));
+        });
+
+        return $ride->fresh(self::RIDE_RELATIONS);
     }
 
     private function assertDriver(Ride $ride, User $driver): void
