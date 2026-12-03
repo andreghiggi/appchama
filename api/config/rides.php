@@ -2,6 +2,12 @@
 
 return [
     /*
+     | Quantos motoristas recebem a MESMA corrida ao mesmo tempo (os mais perto da origem). Quem aceitar primeiro leva;
+     | para os outros a oferta some. 1 = um de cada vez (comportamento antigo).
+     */
+    'simultaneous_offers' => max(1, (int) env('RIDE_SIMULTANEOUS_OFFERS', 3)),
+
+    /*
      | Corrida encadeada: o motorista com passageiro no carro pode aceitar a PRÓXIMA corrida depois de concluir
      | parte do trajeto atual. A nova corrida só começa quando ele finalizar a que está em andamento.
      */

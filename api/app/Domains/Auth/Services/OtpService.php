@@ -42,9 +42,27 @@ class OtpService
         ]);
 
         $sms = app(SmsGateway::class);
+        $whatsapp = app(WhatsappGateway::class);
 
-        // Conta de teste (codigo fixo) nunca gasta SMS; os demais saem pelo fornecedor configurado.
-        if ($fixo === null && $sms->realmenteEnvia()) {
+        // Conta de teste (codigo fixo) nunca gasta SMS/WhatsApp; os demais saem pelo fornecedor configurado.
+        if ($fixo === null && ($whatsapp->ativo() || $sms->realmenteEnvia())) {
+            // 1) WhatsApp primeiro (custa menos); 2) se falhar ou nao estiver ligado, SMS.
+            if ($whatsapp->ativo()) {
+                try {
+                    $whatsapp->enviarCodigo($phone, $code);
+
+                    return;
+                } catch (\Throwable $e) {
+                    Log::warning('whatsapp.falha_envio', ['telefone' => '****'.substr(preg_replace('/\D/', '', $phone), -4), 'erro' => $e->getMessage()]);
+                    if (! $sms->realmenteEnvia()) {
+                        if (! $anterior) {
+                            $novo->delete();
+                        }
+                        abort(503, 'Não foi possível enviar o código agora. Tente de novo em instantes.');
+                    }
+                }
+            }
+
             try {
                 $sms->send($phone, ($tenant->name ?: 'Vai de 55').": seu codigo e {$code}. Nao compartilhe com ninguem.");
             } catch (\Throwable $e) {

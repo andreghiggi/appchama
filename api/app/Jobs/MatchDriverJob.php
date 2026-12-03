@@ -12,9 +12,10 @@ use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Oferta a corrida a um motorista por vez sem bloquear o worker: cada execução
- * entrega uma oferta e reagenda a si mesma para o fim da janela. O $offerSeq
- * descarta execuções agendadas que foram superadas por uma recusa imediata.
+ * Oferta a corrida aos N motoristas mais perto (config rides.simultaneous_offers, 3 por padrão) AO MESMO TEMPO, sem
+ * bloquear o worker: cada execução entrega a rodada de ofertas e reagenda a si mesma para o fim da janela. Quem
+ * aceitar primeiro leva (o aceite é travado no banco); as ofertas dos outros somem. O $offerSeq descarta execuções
+ * agendadas que foram superadas.
  *
  * Raio progressivo: começa só com motoristas a até 2 km da origem e, quando todos
  * os desse raio já foram abordados sem aceite, passa para 3 km, 4 km e assim por
@@ -57,7 +58,7 @@ class MatchDriverJob implements ShouldQueue
             return;
         }
 
-        $this->releaseCurrentOffer($offerService);
+        $this->releaseCurrentOffers($offerService);
 
         if ($ride->status !== 'searching') {
             $this->forgetState();
@@ -74,24 +75,59 @@ class MatchDriverJob implements ShouldQueue
 
         $this->renewState();
 
-        $candidate = $this->nextCandidate($ride, $locationService, $offerService);
+        $candidates = $this->nextCandidates($ride, $locationService, $offerService, max(1, (int) config('rides.simultaneous_offers', 3)));
 
-        if (! $candidate) {
+        if ($candidates === []) {
             self::dispatch($this->rideId, $this->offerSeq)->delay(now()->addSeconds(self::RETRY_SECONDS));
 
             return;
         }
 
-        $driver = $candidate['driver'];
         $seq = (int) Cache::get($this->seqKey(), 0) + 1;
+        $driverIds = array_map(fn (array $c) => $c['driver']->user_id, $candidates);
 
         Cache::put($this->seqKey(), $seq, self::STATE_TTL);
-        Cache::put($this->currentKey(), $driver->user_id, self::OFFER_WINDOW_SECONDS + 30);
+        Cache::put($this->currentKey(), $driverIds, self::OFFER_WINDOW_SECONDS + 30);
 
-        $offerService->setPending($driver->user_id, $ride, self::OFFER_WINDOW_SECONDS);
-        event(new RideOfferReceived($ride, $driver->user_id, self::OFFER_WINDOW_SECONDS));
+        foreach ($driverIds as $driverId) {
+            $offerService->setPending($driverId, $ride, self::OFFER_WINDOW_SECONDS);
+            event(new RideOfferReceived($ride, $driverId, self::OFFER_WINDOW_SECONDS));
+        }
 
         self::dispatch($this->rideId, $seq)->delay(now()->addSeconds(self::OFFER_WINDOW_SECONDS));
+    }
+
+    /**
+     * Motoristas que ainda têm esta corrida na tela (oferta viva). Usado para decidir se uma recusa encerra a rodada:
+     * enquanto sobrar alguém com a oferta aberta, a recusa de um não troca os outros.
+     */
+    public static function motoristasComOfertaViva(string $rideId, string $exceto = ''): array
+    {
+        $vivos = [];
+        foreach ((array) Cache::get("ride:{$rideId}:current_offer", []) as $driverId) {
+            if ($driverId === $exceto) {
+                continue;
+            }
+            $pend = Cache::get("driver:{$driverId}:pending_offer");
+            if (is_array($pend) && ($pend['ride_id'] ?? null) === $rideId && ($pend['expires_at'] ?? 0) > now()->timestamp) {
+                $vivos[] = $driverId;
+            }
+        }
+
+        return $vivos;
+    }
+
+    /** Tira a oferta da tela de todos os motoristas da rodada (alguém aceitou ou a corrida acabou). */
+    public static function liberarOfertas(string $rideId, ?RideOfferService $offerService = null): void
+    {
+        $offerService ??= app(RideOfferService::class);
+        foreach ((array) Cache::get("ride:{$rideId}:current_offer", []) as $driverId) {
+            $pend = Cache::get("driver:{$driverId}:pending_offer");
+            if (is_array($pend) && ($pend['ride_id'] ?? null) === $rideId) {
+                $offerService->clearPending($driverId);
+            }
+        }
+        Cache::forget("ride:{$rideId}:current_offer");
     }
 
     /**
@@ -100,23 +136,25 @@ class MatchDriverJob implements ShouldQueue
      * reinicia a rodada (volta ao raio inicial) para dar nova chance a quem perdeu
      * a janela por estar com o app em segundo plano.
      */
-    private function nextCandidate(
+    private function nextCandidates(
         Ride $ride,
         DriverLocationService $locationService,
         RideOfferService $offerService,
-    ): ?array {
+        int $limit,
+    ): array {
         $offered = (array) Cache::get($this->offeredKey(), []);
         $declined = $offerService->declinedBy($this->rideId);
 
         $nearby = $locationService->findNearby($ride->city_id, (float) $ride->origin_lat, (float) $ride->origin_lng, self::MAX_RADIUS_KM);
         usort($nearby, fn (array $a, array $b) => $a['distance_km'] <=> $b['distance_km']);
 
-        $pick = function () use ($nearby, $declined, &$offered): ?array {
+        // Pega do mais perto para o mais longe, ampliando o raio de 1 em 1 km, até completar $limit motoristas.
+        $pick = function (array $jaEscolhidos) use ($nearby, $declined, &$offered): ?array {
             for ($radius = self::START_RADIUS_KM; $radius <= self::MAX_RADIUS_KM; $radius += self::RADIUS_STEP_KM) {
                 foreach ($nearby as $candidate) {
                     $driverId = $candidate['driver']->user_id;
 
-                    if ($candidate['distance_km'] > $radius || in_array($driverId, $declined, true) || in_array($driverId, $offered, true)) {
+                    if ($candidate['distance_km'] > $radius || in_array($driverId, $declined, true) || in_array($driverId, $offered, true) || in_array($driverId, $jaEscolhidos, true)) {
                         continue;
                     }
 
@@ -127,23 +165,25 @@ class MatchDriverJob implements ShouldQueue
             return null;
         };
 
-        $candidate = $pick();
+        $escolhidos = [];
+        $ids = [];
+        while (count($escolhidos) < $limit && ($c = $pick($ids))) {
+            $escolhidos[] = $c;
+            $ids[] = $c['driver']->user_id;
+        }
 
-        if (! $candidate && $offered !== []) {
+        // Ninguém novo: recomeça a rodada (dá nova chance a quem perdeu a janela com o app em segundo plano).
+        if ($escolhidos === [] && $offered !== []) {
             $offered = [];
-            $candidate = $pick();
+            while (count($escolhidos) < $limit && ($c = $pick($ids))) {
+                $escolhidos[] = $c;
+                $ids[] = $c['driver']->user_id;
+            }
         }
 
-        if (! $candidate) {
-            Cache::put($this->offeredKey(), $offered, self::STATE_TTL);
+        Cache::put($this->offeredKey(), array_values(array_unique(array_merge($offered, $ids))), self::STATE_TTL);
 
-            return null;
-        }
-
-        $offered[] = $candidate['driver']->user_id;
-        Cache::put($this->offeredKey(), $offered, self::STATE_TTL);
-
-        return $candidate;
+        return $escolhidos;
     }
 
     /** Mantém vivo o estado da busca enquanto a corrida estiver pendente (espera sem limite de minutos). */
@@ -164,14 +204,9 @@ class MatchDriverJob implements ShouldQueue
         }
     }
 
-    private function releaseCurrentOffer(RideOfferService $offerService): void
+    private function releaseCurrentOffers(RideOfferService $offerService): void
     {
-        $current = Cache::get($this->currentKey());
-
-        if ($current) {
-            $offerService->clearPending($current);
-            Cache::forget($this->currentKey());
-        }
+        self::liberarOfertas($this->rideId, $offerService);
     }
 
     private function giveUp(Ride $ride, RideOfferService $offerService): void

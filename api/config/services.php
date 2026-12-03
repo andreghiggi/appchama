@@ -53,6 +53,22 @@ return [
         ],
     ],
 
+    // Codigo de acesso por WhatsApp (tenta primeiro; se falhar, cai para o SMS). Valores so no .env do servidor.
+    'whatsapp' => [
+        'provider' => env('WHATSAPP_PROVIDER', 'log'),
+        'meta' => [
+            'token' => env('WHATSAPP_META_TOKEN'),
+            'phone_id' => env('WHATSAPP_META_PHONE_ID'),
+            'template' => env('WHATSAPP_META_TEMPLATE', 'codigo_login'),
+            'lang' => env('WHATSAPP_META_LANG', 'pt_BR'),
+            'api_version' => env('WHATSAPP_META_API_VERSION', 'v21.0'),
+        ],
+        'twilio' => [
+            'from' => env('WHATSAPP_TWILIO_FROM'),
+            'content_sid' => env('WHATSAPP_TWILIO_CONTENT_SID'),
+        ],
+    ],
+
     // Contas de teste (revisao das lojas, testes internos): "telefone:codigo,telefone:codigo".
     // So esses telefones recebem codigo fixo. Nunca coloque telefone real aqui.
     'otp' => [

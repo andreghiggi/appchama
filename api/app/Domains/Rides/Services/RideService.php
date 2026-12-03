@@ -123,6 +123,8 @@ class RideService
 
         $this->driverLocation->setStatus($driver->id, 'busy');
         $this->offerService->clearPending($driver->id);
+        // quem recebeu a mesma corrida ao mesmo tempo deixa de ver a oferta
+        MatchDriverJob::liberarOfertas($ride->id, $this->offerService);
 
         $driverProfile = $driver->driver;
         if ($driverProfile?->current_lat !== null && $driverProfile?->current_lng !== null) {
@@ -142,7 +144,9 @@ class RideService
         $this->offerService->clearPending($driver->id);
         $this->offerService->markDeclined($ride->id, $driver->id);
 
-        if ($ride->status === 'searching') {
+        // Com várias ofertas ao mesmo tempo, a recusa de um não troca os outros: só procura mais gente quando ninguém
+        // mais está com a oferta aberta.
+        if ($ride->status === 'searching' && MatchDriverJob::motoristasComOfertaViva($ride->id, $driver->id) === []) {
             $this->startMatching($ride);
         }
     }
