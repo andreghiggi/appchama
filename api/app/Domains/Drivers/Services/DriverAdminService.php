@@ -31,14 +31,22 @@ class DriverAdminService
             $backgroundStatus = $data['background_check_status'] ?? 'approved';
             $subscriptionStatus = $data['subscription_status'] ?? 'active';
 
-            $user = User::query()->create([
+            $anterior = User::contaDeMotorista($tenantId, $data['user_phone']);
+            if ($anterior && ! $anterior->semCadastroDeMotorista()) {
+                throw ValidationException::withMessages(['data.user_phone' => 'Já existe um motorista com este telefone. Edite o cadastro dele na lista.']);
+            }
+
+            $user = $anterior ?? new User([
                 'id' => (string) Str::uuid(),
                 'tenant_id' => $tenantId,
-                'name' => $data['user_name'],
                 'phone' => $data['user_phone'],
                 'role' => 'driver',
-                'status' => $this->isEligibleForRides($backgroundStatus, $subscriptionStatus) ? 'active' : 'pending',
             ]);
+            $user->fill([
+                'name' => $data['user_name'],
+                'status' => $this->isEligibleForRides($backgroundStatus, $subscriptionStatus) ? 'active' : 'pending',
+            ])->save();
+            $user->tokens()->delete();
 
             $driver = Driver::query()->create([
                 'user_id' => $user->id,

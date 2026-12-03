@@ -60,18 +60,18 @@ class ImprovementSuggestionResource extends Resource
             ->columns([
                 TextColumn::make('title')->label('Sugestão')->searchable()->wrap(),
                 TextColumn::make('target')->label('Onde')->badge()
-                    ->formatStateUsing(fn (?string $s) => ImprovementSuggestion::TARGETS[$s] ?? $s),
+                    ->formatStateUsing(fn (?string $state) => ImprovementSuggestion::TARGETS[$state] ?? $state),
                 TextColumn::make('requested_by')->label('Quem pediu')->searchable(),
                 TextColumn::make('priority')->label('Prioridade')->badge()
-                    ->formatStateUsing(fn (?string $s) => ImprovementSuggestion::PRIORITIES[$s] ?? $s)
-                    ->color(fn (?string $s) => match ($s) {
+                    ->formatStateUsing(fn (?string $state) => ImprovementSuggestion::PRIORITIES[$state] ?? $state)
+                    ->color(fn (?string $state) => match ($state) {
                         'high' => 'danger',
                         'medium' => 'warning',
                         default => 'gray',
                     }),
                 TextColumn::make('status')->label('Situação')->badge()
-                    ->formatStateUsing(fn (?string $s) => ImprovementSuggestion::STATUSES[$s] ?? $s)
-                    ->color(fn (?string $s) => match ($s) {
+                    ->formatStateUsing(fn (?string $state) => ImprovementSuggestion::STATUSES[$state] ?? $state)
+                    ->color(fn (?string $state) => match ($state) {
                         'new' => 'gray',
                         'analyzing', 'approved' => 'info',
                         'in_progress' => 'primary',
@@ -79,7 +79,7 @@ class ImprovementSuggestionResource extends Resource
                         'delivered' => 'success',
                         default => 'gray',
                     }),
-                TextColumn::make('created_at')->label('Anotada em')->dateTime('d/m/Y H:i')->sortable(),
+                TextColumn::make('created_at')->label('Anotada em')->dateTime('d/m/Y H:i', 'America/Sao_Paulo')->sortable(),
             ])
             ->filters([
                 SelectFilter::make('status')->label('Situação')->options(ImprovementSuggestion::STATUSES),

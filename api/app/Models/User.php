@@ -68,6 +68,20 @@ class User extends Authenticatable implements FilamentUser
         return $this->belongsTo(Tenant::class);
     }
 
+    /**
+     * Conta de motorista que ficou sem os dados de motorista (o registro foi excluido no painel).
+     * Pode ser reaproveitada por um novo cadastro com o mesmo telefone.
+     */
+    public static function contaDeMotorista(string $tenantId, string $phone): ?self
+    {
+        return self::query()->where('tenant_id', $tenantId)->where('phone', $phone)->where('role', 'driver')->first();
+    }
+
+    public function semCadastroDeMotorista(): bool
+    {
+        return $this->role === 'driver' && ! Driver::withoutGlobalScopes()->whereKey($this->id)->exists();
+    }
+
     public function driver(): HasOne
     {
         return $this->hasOne(Driver::class);
