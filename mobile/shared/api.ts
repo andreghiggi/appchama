@@ -336,6 +336,9 @@ export const api = {
       }),
     }),
 
+  /** Desfaz a forma de pagamento escolhida (cartão/Pix pendente ou "pagar ao motorista") para escolher outra. */
+  cancelRidePayment: (id: string) => request<RidePaymentInfo>(`/rides/${id}/payment/cancel`, { method: 'POST' }),
+
   choosePaymentMethod: (id: string, method: 'direct_driver') =>
     request<RidePaymentInfo>(`/rides/${id}/payment-method`, { method: 'POST', body: JSON.stringify({ method }) }),
   confirmDirectPayment: (id: string) =>
