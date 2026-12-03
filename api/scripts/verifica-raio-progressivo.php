@@ -7,6 +7,7 @@ use App\Jobs\MatchDriverJob;
 use App\Models\Ride;
 use Illuminate\Support\Facades\{Cache, DB, Event, Queue};
 
+config(['rides.simultaneous_offers' => 1]); // este script verifica o raio, um motorista por vez
 DB::beginTransaction();
 $ok = 0; $falhas = [];
 $check = function (string $nome, bool $cond, $extra = '') use (&$ok, &$falhas) {
@@ -38,7 +39,8 @@ try {
     $rodar = function (Ride $r) use ($loc, $ofertas) {
         $seq = (int) Cache::get("ride:{$r->id}:offer_seq", 0);
         (new MatchDriverJob($r->id, $seq))->handle($loc, $ofertas);
-        return Cache::get("ride:{$r->id}:current_offer");
+        $c = Cache::get("ride:{$r->id}:current_offer");
+        return is_array($c) ? ($c[0] ?? null) : $c;
     };
 
     echo "== Raio cresce de 1 em 1 km a partir de 2 km\n";

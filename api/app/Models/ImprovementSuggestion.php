@@ -29,6 +29,7 @@ class ImprovementSuggestion extends Model
         'analyzing' => 'Em análise',
         'approved' => 'Aprovada',
         'in_progress' => 'Em desenvolvimento',
+        'implemented' => 'Implementada (falta testar)',
         'delivered' => 'Entregue',
         'discarded' => 'Descartada',
     ];

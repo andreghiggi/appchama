@@ -72,9 +72,10 @@ class ImprovementSuggestionResource extends Resource
                 TextColumn::make('status')->label('Situação')->badge()
                     ->formatStateUsing(fn (?string $s) => ImprovementSuggestion::STATUSES[$s] ?? $s)
                     ->color(fn (?string $s) => match ($s) {
-                        'new' => 'warning',
+                        'new' => 'gray',
                         'analyzing', 'approved' => 'info',
                         'in_progress' => 'primary',
+                        'implemented' => 'warning',
                         'delivered' => 'success',
                         default => 'gray',
                     }),
