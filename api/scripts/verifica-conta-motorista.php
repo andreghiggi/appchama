@@ -17,9 +17,9 @@ try {
     Storage::fake('local');
     $tenant = Tenant::query()->where('slug', 'vaide55')->firstOrFail();
     app()->instance('tenant', $tenant);
-    $city = City::query()->withoutGlobalScope(TenantScope::class)->where('tenant_id', $tenant->id)->get()->first(fn ($c) => $c->acceptsDriverSignup());
+    $city = City::query()->withoutGlobalScopes()->create(['id' => (string) \Illuminate\Support\Str::uuid(), 'tenant_id' => $tenant->id, 'name' => 'Cidade Teste Conta', 'state' => 'RS', 'active' => true, 'driver_signup_enabled' => true, 'departure_lat' => -29.23, 'departure_lng' => -51.87]);
     $fone = '51966665555';
-    $dados = ['name' => 'Motorista Teste', 'phone' => $fone, 'password' => 'senha-um-123', 'city_id' => $city?->id, 'cnh_number' => '123', 'cnh_expiry' => now()->addYear()->toDateString(), 'vehicle_plate' => 'ABC1D23'];
+    $dados = ['name' => 'Motorista Teste', 'phone' => $fone, 'password' => 'senha-um-123', 'city_id' => $city->id, 'cnh_number' => '123', 'cnh_expiry' => now()->addYear()->toDateString(), 'vehicle_plate' => 'ABC1D23'];
     $cnh = fn () => UploadedFile::fake()->create('cnh.pdf', 10, 'application/pdf');
     $self = app(DriverSelfRegistrationService::class);
 
