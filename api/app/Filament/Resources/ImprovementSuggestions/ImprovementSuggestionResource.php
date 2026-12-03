@@ -79,7 +79,7 @@ class ImprovementSuggestionResource extends Resource
                         'delivered' => 'success',
                         default => 'gray',
                     }),
-                TextColumn::make('created_at')->label('Anotada em')->dateTime('d/m/Y H:i')->sortable(),
+                TextColumn::make('created_at')->label('Anotada em')->dateTime('d/m/Y H:i', 'America/Sao_Paulo')->sortable(),
             ])
             ->filters([
                 SelectFilter::make('status')->label('Situação')->options(ImprovementSuggestion::STATUSES),
