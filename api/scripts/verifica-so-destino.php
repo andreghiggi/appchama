@@ -13,4 +13,5 @@ $ok = function (string $nome, bool $cond) use (&$falhas) { echo ($cond ? 'OK   '
 $ok('aeroporto aceito como destino', $svc->isInsideDestinationOnlyArea(-29.9944, -51.1711, [$poa]));
 $ok('Santa Maria (longe) nao aceito', ! $svc->isInsideDestinationOnlyArea(-29.6842, -53.8069, [$poa]));
 $ok('sem cidades so destino, nada aceito', ! $svc->isInsideDestinationOnlyArea(-29.9944, -51.1711, []));
-echo $falhas === 0 ? "TUDO OK\n" : "FALHAS: $falhas\n";
+echo "SO DESTINO: {$falhas} falhas
+";
