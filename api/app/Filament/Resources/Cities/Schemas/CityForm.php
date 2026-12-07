@@ -33,6 +33,10 @@ class CityForm
                             ->label('Habilitar corridas')
                             ->helperText('Libera a área de 50 km em torno do endereço de partida para passageiros pedirem corridas.')
                             ->default(false),
+                        Toggle::make('destination_only')
+                            ->label('Só destino')
+                            ->helperText('Ligado: o passageiro que sai de uma cidade atendida pode escolher um destino aqui (ex.: aeroporto), mesmo a mais de 50 km da saída. Ninguém pode pedir corrida saindo desta cidade. O preço segue a tabela da cidade de saída. Deixe "Habilitar corridas" desligado e preencha o endereço/ponto abaixo.')
+                            ->default(false),
                         Toggle::make('driver_signup_enabled')
                             ->label('Aceita cadastro de motoristas pelo app')
                             ->helperText('Desligado: o motorista não consegue escolher esta cidade ao se cadastrar no app (passageiros não são afetados).')
@@ -44,12 +48,12 @@ class CityForm
                     ->schema([
                         TextInput::make('departure_address')
                             ->label('Endereço de partida')
-                            ->required(fn ($get) => (bool) $get('rides_enabled'))
+                            ->required(fn ($get) => (bool) $get('rides_enabled') || (bool) $get('destination_only'))
                             ->maxLength(255)
                             ->columnSpanFull(),
                         TextInput::make('departure_lat')
                             ->label('Latitude')
-                            ->required(fn ($get) => (bool) $get('rides_enabled'))
+                            ->required(fn ($get) => (bool) $get('rides_enabled') || (bool) $get('destination_only'))
                             ->numeric()
                             ->minValue(-90)
                             ->maxValue(90)
@@ -57,7 +61,7 @@ class CityForm
                             ->helperText('Entre -90 e 90 (ex.: -29.2356). Se vazio, preenchemos pelo Mapbox.'),
                         TextInput::make('departure_lng')
                             ->label('Longitude')
-                            ->required(fn ($get) => (bool) $get('rides_enabled'))
+                            ->required(fn ($get) => (bool) $get('rides_enabled') || (bool) $get('destination_only'))
                             ->numeric()
                             ->minValue(-180)
                             ->maxValue(180)

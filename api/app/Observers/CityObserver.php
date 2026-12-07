@@ -9,7 +9,7 @@ class CityObserver
 {
     public function saving(City $city): void
     {
-        if (! $city->rides_enabled) {
+        if (! $city->rides_enabled && ! $city->destination_only) {
             return;
         }
 
