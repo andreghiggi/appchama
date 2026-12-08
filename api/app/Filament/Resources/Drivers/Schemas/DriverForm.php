@@ -73,6 +73,11 @@ class DriverForm
                             ->label('CNH')
                             ->maxLength(20)
                             ->helperText('Opcional no cadastro; use "PENDENTE" se ainda não tiver o número.'),
+                        Select::make('cnh_ear')
+                            ->label('CNH com EAR (Exerce Atividade Remunerada)')
+                            ->options(['1' => 'Sim', '0' => 'Não'])
+                            ->placeholder('Não conferido')
+                            ->helperText('Confira na foto da CNH (campo Observações) antes de aprovar.'),
                         DatePicker::make('cnh_expiry')
                             ->label('Validade da CNH')
                             ->native(false)

@@ -57,15 +57,36 @@ class User extends Authenticatable implements FilamentUser
 
     public const AVISO_TELEFONE_DE_PASSAGEIRO = 'Este telefone já é de uma conta de passageiro e não pode ser usado em um cadastro de motorista.';
 
-    /** Regra do telefone: motorista pode tambem ser passageiro, mas quem ja e passageiro nao vira motorista com o mesmo numero. */
+    /**
+     * Regra do telefone: o mesmo numero pode ter uma conta de passageiro e outra de motorista (contas separadas).
+     * O bloqueio antigo (passageiro nao vira motorista) so volta se RIDES_BLOQUEAR_PASSAGEIRO_MOTORISTA=true.
+     */
     public static function telefoneDePassageiro(string $tenantId, string $phone): bool
     {
+        if (! config('rides.bloquear_passageiro_virar_motorista', false)) {
+            return false;
+        }
+
         return static::query()->where('tenant_id', $tenantId)->where('phone', $phone)->where('role', 'passenger')->exists();
     }
 
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);
+    }
+
+    /**
+     * Conta de motorista que ficou sem os dados de motorista (o registro foi excluido no painel).
+     * Pode ser reaproveitada por um novo cadastro com o mesmo telefone.
+     */
+    public static function contaDeMotorista(string $tenantId, string $phone): ?self
+    {
+        return self::query()->where('tenant_id', $tenantId)->where('phone', $phone)->where('role', 'driver')->first();
+    }
+
+    public function semCadastroDeMotorista(): bool
+    {
+        return $this->role === 'driver' && ! Driver::withoutGlobalScopes()->whereKey($this->id)->exists();
     }
 
     public function driver(): HasOne

@@ -90,6 +90,23 @@ class RideService
         }
     }
 
+    /** Por que o aceite nao vale mais: o motorista entende o que houve (outro aceitou, passageiro cancelou, tempo acabou). */
+    private function motivoOfertaIndisponivel(Ride $ride, User $driver): string
+    {
+        $ride->refresh();
+        if ($ride->driver_id && $ride->driver_id !== $driver->id) {
+            return 'Outro motorista aceitou esta corrida antes de você.';
+        }
+        if (str_starts_with((string) $ride->status, 'cancel')) {
+            return 'O passageiro cancelou esta corrida.';
+        }
+        if ($ride->status !== 'searching') {
+            return 'Esta corrida não está mais disponível.';
+        }
+
+        return 'O tempo para aceitar esta corrida acabou. Ela foi oferecida a outro motorista.';
+    }
+
     public function accept(Ride $ride, User $driver): Ride
     {
         abort_unless($driver->isDriver(), 403);
@@ -98,7 +115,7 @@ class RideService
         $offeredRide = $this->offerService->getPending($driver->id);
         $tenant = $ride->tenant ?? $ride->load('tenant')->tenant;
         $this->walletService->assertCanAcceptRide($driver->driver, (float) $ride->estimated_fare, (float) ($tenant->platform_commission_pct ?? 15));
-        abort_unless($offeredRide && $offeredRide->id === $ride->id, 422, 'Esta corrida não foi oferecida a você.');
+        abort_unless($offeredRide && $offeredRide->id === $ride->id, 422, $this->motivoOfertaIndisponivel($ride, $driver));
 
         // Motorista que já está numa corrida só aceita a próxima se tiver feito 20% do trajeto e não tiver outra na fila.
         $ocupado = Ride::query()->where('driver_id', $driver->id)->whereIn('status', ['accepted', 'driver_arrived', 'in_progress'])->exists();
@@ -123,6 +140,8 @@ class RideService
 
         $this->driverLocation->setStatus($driver->id, 'busy');
         $this->offerService->clearPending($driver->id);
+        // quem recebeu a mesma corrida ao mesmo tempo deixa de ver a oferta
+        MatchDriverJob::liberarOfertas($ride->id, $this->offerService);
 
         $driverProfile = $driver->driver;
         if ($driverProfile?->current_lat !== null && $driverProfile?->current_lng !== null) {
@@ -142,7 +161,9 @@ class RideService
         $this->offerService->clearPending($driver->id);
         $this->offerService->markDeclined($ride->id, $driver->id);
 
-        if ($ride->status === 'searching') {
+        // Com várias ofertas ao mesmo tempo, a recusa de um não troca os outros: só procura mais gente quando ninguém
+        // mais está com a oferta aberta.
+        if ($ride->status === 'searching' && MatchDriverJob::motoristasComOfertaViva($ride->id, $driver->id) === []) {
             $this->startMatching($ride);
         }
     }

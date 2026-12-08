@@ -21,6 +21,7 @@ import { MapLocateButton } from '../../../shared/MapLocateButton';
 import { AppMap, AppMarker } from '../../../shared/SimpleMap';
 import { onlineLabel, subscriptionStatusLabel } from '../../../shared/labels';
 import { alertNewOffer, primeOfferAlert } from '../../../shared/notify';
+import { pedirPermissoesDeCorrida, trazerCorridaParaFrente } from '../../../shared/telaCorrida';
 import { theme } from '../../../shared/theme';
 import type { Ride } from '../../../shared/types';
 
@@ -178,6 +179,7 @@ export default function DashboardScreen({ onOffer, onOpenWallet, onOpenHistory, 
       if (value) {
         setLocationError(null);
         primeOfferAlert();
+        void pedirPermissoesDeCorrida();
         let coords;
         try {
           coords = await requestCurrentLocation();
@@ -242,6 +244,7 @@ export default function DashboardScreen({ onOffer, onOpenWallet, onOpenHistory, 
         const { ride, expires_in: expiresIn } = await api.getPendingOffer();
         if (cancelled || !ride) return;
         alertNewOffer(ride.destination_address ?? undefined);
+        trazerCorridaParaFrente();
         onOfferRef.current(ride, expiresIn ?? 45);
       } catch {
         /* ignore */
