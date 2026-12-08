@@ -7,6 +7,9 @@ return [
      */
     'simultaneous_offers' => max(1, (int) env('RIDE_SIMULTANEOUS_OFFERS', 3)),
 
+    // Motorista sem sinal (localização ou consulta de ofertas) há mais que isso não recebe corrida: evita "fantasmas" na oferta. 0 desliga.
+    'sinal_max_segundos' => (int) env('RIDES_SINAL_MAX_SEGUNDOS', 120),
+
     /*
      | Corrida encadeada: o motorista com passageiro no carro pode aceitar a PRÓXIMA corrida depois de concluir
      | parte do trajeto atual. A nova corrida só começa quando ele finalizar a que está em andamento.

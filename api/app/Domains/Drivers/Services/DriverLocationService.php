@@ -65,7 +65,7 @@ class DriverLocationService
 
             $driver = Driver::query()->with('user')->find($driverId);
 
-            if (! $driver || ! $driver->canReceiveRides()) {
+            if (! $driver || ! $driver->canReceiveRides() || ! $this->temSinalRecente($driver)) {
                 continue;
             }
 
@@ -88,7 +88,7 @@ class DriverLocationService
                 ->get();
 
             foreach ($fallback as $driver) {
-                if (! $driver->canReceiveRides()) {
+                if (! $driver->canReceiveRides() || ! $this->temSinalRecente($driver)) {
                     continue;
                 }
 
@@ -118,6 +118,30 @@ class DriverLocationService
         }
 
         return $drivers;
+    }
+
+    /** O app do motorista avisa que está aberto (consulta de ofertas a cada 1,5 s com a tela aberta). */
+    public static function marcarVivo(string $driverId): void
+    {
+        Redis::setex("driver:{$driverId}:vivo", max(30, (int) config('rides.sinal_max_segundos', 120)), now()->timestamp);
+    }
+
+    /**
+     * "Online" no banco não basta: motorista que fechou o app sem ficar offline (ou ficou sem rede) virava fantasma,
+     * ocupava uma das vagas da oferta simultânea e a corrida esperava 45 s por ninguém. Só entra quem mandou
+     * localização ou consultou ofertas nos últimos rides.sinal_max_segundos.
+     */
+    private function temSinalRecente(Driver $driver): bool
+    {
+        $max = (int) config('rides.sinal_max_segundos', 120);
+        if ($max <= 0) {
+            return true;
+        }
+        if ($driver->last_location_at && $driver->last_location_at->gt(now()->subSeconds($max))) {
+            return true;
+        }
+
+        return (bool) Redis::exists("driver:{$driver->user_id}:vivo");
     }
 
     private function isDriverAvailable(string $driverId): bool

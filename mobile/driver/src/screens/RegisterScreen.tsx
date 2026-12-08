@@ -38,6 +38,7 @@ export default function RegisterScreen({ onBack }: Props) {
   const [cityId, setCityId] = useState('');
   const [cnhNumber, setCnhNumber] = useState('');
   const [cnhExpiry, setCnhExpiry] = useState('');
+  const [cnhEar, setCnhEar] = useState<boolean | null>(null);
   const [vehiclePlate, setVehiclePlate] = useState('');
   const [vehicleModel, setVehicleModel] = useState('');
   const [vehicleColor, setVehicleColor] = useState('');
@@ -157,6 +158,14 @@ export default function RegisterScreen({ onBack }: Props) {
       setError('Informe a validade da CNH (AAAA-MM-DD).');
       return;
     }
+    if (cnhEar === null) {
+      setError('Responda se a sua CNH tem EAR (Exerce Atividade Remunerada).');
+      return;
+    }
+    if (!cnhEar) {
+      setError('Para dirigir no app a sua CNH precisa ter a observação EAR (Exerce Atividade Remunerada). Peça a inclusão no Detran e depois conclua o cadastro.');
+      return;
+    }
     if (!vehiclePlate.trim()) {
       setError('Informe a placa do veículo.');
       return;
@@ -178,6 +187,7 @@ export default function RegisterScreen({ onBack }: Props) {
       form.append('city_id', cityId);
       form.append('cnh_number', cnhNumber.trim());
       form.append('cnh_expiry', cnhExpiry.trim());
+      form.append('cnh_ear', '1');
       form.append('vehicle_plate', vehiclePlate.trim().toUpperCase());
       form.append('vehicle_model', vehicleModel.trim());
       form.append('vehicle_color', vehicleColor.trim());
@@ -266,6 +276,26 @@ export default function RegisterScreen({ onBack }: Props) {
         value={cnhExpiry}
         onChangeText={setCnhExpiry}
       />
+      <Text style={styles.earLabel}>Minha CNH tem EAR (Exerce Atividade Remunerada)?</Text>
+      <View style={styles.earRow}>
+        {[
+          { v: true, t: 'Sim' },
+          { v: false, t: 'Não' },
+        ].map((o) => (
+          <Pressable
+            key={o.t}
+            style={[styles.earBtn, cnhEar === o.v && styles.earBtnOn]}
+            onPress={() => setCnhEar(o.v)}
+          >
+            <Text style={[styles.earBtnText, cnhEar === o.v && styles.earBtnTextOn]}>{o.t}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {cnhEar === false ? (
+        <Text style={styles.error}>
+          Sem EAR na CNH não dá para dirigir de forma remunerada. Peça a inclusão no Detran e depois conclua o cadastro.
+        </Text>
+      ) : null}
 
       <TextInput
         style={styles.input}
@@ -331,6 +361,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   uploadBtnText: { color: theme.amber, fontWeight: '600' },
+  earLabel: { color: theme.mintBg, fontSize: 13, marginBottom: 8, fontWeight: '600' },
+  earRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  earBtn: { flex: 1, borderWidth: 1, borderColor: theme.mintBg, borderRadius: 12, paddingVertical: 12, alignItems: 'center' },
+  earBtnOn: { backgroundColor: theme.amber, borderColor: theme.amber },
+  earBtnText: { color: theme.mintBg, fontWeight: '600' },
+  earBtnTextOn: { color: theme.ink, fontWeight: '700' },
   button: { backgroundColor: theme.amber, borderRadius: 13, padding: 16, alignItems: 'center' },
   buttonText: { color: theme.ink, fontWeight: '700' },
   error: { color: '#FCA5A5', fontSize: 13, marginTop: 12, textAlign: 'center' },

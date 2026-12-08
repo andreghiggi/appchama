@@ -111,6 +111,8 @@ export default function RideScreen({ ride: initial, onFinish, onCompleted, onAwa
   const noDrivers = ride.status === 'no_drivers_available';
   const canceled = ride.status.startsWith('canceled');
   const finished = noDrivers || canceled;
+  // Depois que o motorista inicia a viagem o passageiro não cancela mais (o servidor também recusa).
+  const viagemIniciada = ['in_progress', 'awaiting_payment', 'completed'].includes(ride.status);
   const hasDriver = Boolean(ride.driver?.user?.name);
   const showDriverOnMap = hasDriver && driverLoc && ride.status !== 'searching';
 
@@ -272,8 +274,8 @@ export default function RideScreen({ ride: initial, onFinish, onCompleted, onAwa
           <Pressable style={styles.retryBtn} onPress={onFinish}>
             <Text style={styles.retryBtnText}>Voltar e pedir outra corrida</Text>
           </Pressable>
-        ) : (
-          <Pressable style={styles.cancel} onPress={cancel} disabled={loading || ride.status === 'completed'}>
+        ) : viagemIniciada ? null : (
+          <Pressable style={styles.cancel} onPress={cancel} disabled={loading}>
             {loading ? (
               <ActivityIndicator color={theme.danger} />
             ) : (

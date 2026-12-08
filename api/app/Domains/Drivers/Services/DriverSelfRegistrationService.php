@@ -54,6 +54,7 @@ class DriverSelfRegistrationService
                 'cnh_number' => $data['cnh_number'],
                 'cnh_expiry' => $data['cnh_expiry'],
                 'cnh_document_path' => $path,
+                'cnh_ear' => array_key_exists('cnh_ear', $data) ? true : null,
                 'background_check_status' => 'pending',
                 'subscription_status' => 'pending',
                 'online' => false,

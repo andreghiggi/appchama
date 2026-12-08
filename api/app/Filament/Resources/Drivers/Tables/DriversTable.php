@@ -58,6 +58,11 @@ class DriversTable
                     ->label('CNH')
                     ->boolean()
                     ->getStateUsing(fn ($record) => filled($record->cnh_document_path)),
+                IconColumn::make('cnh_ear')
+                    ->label('EAR')
+                    ->boolean()
+                    ->placeholder('—')
+                    ->tooltip('CNH com EAR (Exerce Atividade Remunerada); vazio = não conferido'),
                 TextColumn::make('registration_code')
                     ->label('Código cadastro')
                     ->copyable()

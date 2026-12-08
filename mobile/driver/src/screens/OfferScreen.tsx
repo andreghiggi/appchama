@@ -5,6 +5,7 @@ import { toNumber } from '../../../shared/coords';
 import { formatBrl } from '../../../shared/fare';
 import { AppMap, AppMarker, AppRoute } from '../../../shared/SimpleMap';
 import { stopOfferAlert } from '../../../shared/notify';
+import { soltarTelaBloqueada } from '../../../shared/telaCorrida';
 import { theme } from '../../../shared/theme';
 import type { Ride } from '../../../shared/types';
 
@@ -35,7 +36,13 @@ export default function OfferScreen({ ride, expiresIn, onAccepted, onDismiss }: 
   const dismissedRef = useRef(false);
   const deadlineRef = useRef(Date.now() + total * 1000);
 
-  useEffect(() => () => stopOfferAlert(), []);
+  useEffect(
+    () => () => {
+      stopOfferAlert();
+      soltarTelaBloqueada();
+    },
+    [],
+  );
 
   // Conta pelo relógio, e não por ticks acumulados, para que uma aba congelada
   // em segundo plano não mostre um tempo restante maior do que o real.

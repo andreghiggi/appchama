@@ -141,6 +141,7 @@ class DriverController extends Controller
     {
         $driver = $request->user()->driver;
         abort_unless($driver, 403);
+        \App\Domains\Drivers\Services\DriverLocationService::marcarVivo((string) $driver->user_id);
 
         $offer = $this->offerService->getPendingOffer($driver->user_id);
 
