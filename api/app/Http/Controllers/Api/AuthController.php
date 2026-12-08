@@ -211,7 +211,10 @@ class AuthController extends Controller
             'vehicle_year' => 'nullable|integer|min:1990|max:'.(date('Y') + 1),
             'is_female_driver' => 'nullable|boolean',
             'cnh_document' => 'required|file|mimes:jpg,jpeg,png,pdf|max:10240',
+            // Apps antigos não mandam o campo; os novos só concluem com "Sim".
+            'cnh_ear' => 'sometimes|accepted',
         ], [
+            'cnh_ear.accepted' => 'Para dirigir no app a sua CNH precisa ter a observação EAR (Exerce Atividade Remunerada). Peça a inclusão no Detran e depois conclua o cadastro.',
             'cnh_expiry.date' => 'Informe a validade da CNH no formato DD/MM/AAAA (ex: 13/09/2026).',
             'cnh_expiry.after' => 'A validade da CNH deve ser uma data futura.',
         ]);

@@ -3,6 +3,7 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { api, setToken } from './api';
 import { storage } from './storage';
+import { trazerCorridaParaFrente } from './telaCorrida';
 
 /**
  * Localização do motorista com o app em segundo plano ou com a tela bloqueada.
@@ -23,6 +24,9 @@ if (Platform.OS !== 'web') {
       if (!token) return;
       setToken(token);
       await api.updateLocation(ultimo.coords.latitude, ultimo.coords.longitude);
+      // Reforço: com o app atrás do Waze/Maps, se houver corrida esperando, traz a tela para a frente.
+      const { ride } = await api.getPendingOffer();
+      if (ride) trazerCorridaParaFrente();
     } catch {
       /* sem rede: a próxima leitura tenta de novo */
     }

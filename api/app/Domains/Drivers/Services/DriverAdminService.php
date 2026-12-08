@@ -131,6 +131,9 @@ class DriverAdminService
                 : ($driver->cnh_expiry?->toDateString() ?? now()->addYear()->toDateString()),
             'background_check_status' => $backgroundStatus,
             'is_female_driver' => (bool) ($data['is_female_driver'] ?? $driver->is_female_driver),
+            'cnh_ear' => array_key_exists('cnh_ear', $data)
+                ? (in_array($data['cnh_ear'], [null, ''], true) ? null : (bool) (int) $data['cnh_ear'])
+                : $driver->cnh_ear,
             'subscription_status' => $subscriptionStatus,
         ]);
 
@@ -182,6 +185,7 @@ class DriverAdminService
             'registration_code' => $driver->registration_code,
             'registration_source' => $driver->registration_source,
             'cnh_document_path' => $driver->cnh_document_path,
+            'cnh_ear' => $driver->cnh_ear === null ? null : ($driver->cnh_ear ? '1' : '0'),
             'registration_code_confirmed_at' => $driver->registration_code_confirmed_at,
             'registration_validated_at' => $driver->registration_validated_at,
             'is_female_driver' => $driver->is_female_driver,
