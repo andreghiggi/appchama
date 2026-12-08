@@ -121,9 +121,11 @@ try {
             try { $f(); return ''; } catch (\Throwable $e) { return $e->getMessage(); }
         };
 
-        $check('telefone de passageiro NAO pode se cadastrar como motorista (app)', str_contains($recusa(fn () => $reg('51911110001')), 'passageiro'));
-        $check('nem pelo painel', str_contains($recusa(fn () => app(\App\Domains\Drivers\Services\DriverAdminService::class)
-            ->createFromAdmin(['city_id' => $cidade->id, 'user_name' => 'Pelo Painel', 'user_phone' => '51911110001'])), 'passageiro'));
+        $mot = $reg('51911110001');
+        $check('telefone de passageiro TAMBEM pode se cadastrar como motorista (conta separada)', $mot->role === 'driver' && $mot->id !== $p->id);
+        $check('a conta de passageiro continua intacta', $p->fresh()->role === 'passenger' && $p->fresh()->name === 'Passageiro Teste');
+        [$s, $j] = $entra('51911110001', 'segredo1');
+        $check('passageiro continua entrando no app de passageiro', $s === 200 && ($j['user']['role'] ?? '') === 'passenger');
         $novo = $reg('51911110003');
         $check('telefone novo se cadastra como motorista', $novo->role === 'driver');
         [$s, $j] = $chama('POST', '/api/v1/auth/driver/login', ['phone' => '51911110003', 'password' => 'motor123', 'tenant_slug' => 'vaide55']);

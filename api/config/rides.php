@@ -18,4 +18,7 @@ return [
         // o embarque da nova corrida precisa ficar perto do destino da corrida atual (km)
         'max_pickup_km' => (float) env('RIDE_CHAIN_MAX_PICKUP_KM', 5.0),
     ],
+
+    // Telefone de passageiro pode abrir cadastro de motorista (contas separadas). true = volta a bloquear.
+    'bloquear_passageiro_virar_motorista' => (bool) env('RIDES_BLOQUEAR_PASSAGEIRO_MOTORISTA', false),
 ];
