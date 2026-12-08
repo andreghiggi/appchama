@@ -4,6 +4,7 @@ namespace App\Filament\Widgets;
 
 use App\Models\Driver;
 use App\Models\Ride;
+use App\Models\User;
 use App\Models\Scopes\TenantScope;
 use Filament\Widgets\Concerns\CanPoll;
 use Filament\Widgets\StatsOverviewWidget;
@@ -30,6 +31,16 @@ class StatsOverview extends StatsOverviewWidget
         $driversOnline = Driver::query()->where('online', true)->count();
         $driversTotal = Driver::query()->count();
 
+        // Passageiros da marca (mesma regra da tela Passageiros: admin de marca so ve a propria)
+        $passageiros = User::query()->where('role', 'passenger');
+        $user = auth()->user();
+        if ($user && ! $user->is_platform_admin) {
+            $passageiros->where('tenant_id', $user->tenant_id);
+        } elseif (app()->bound('currentTenantId')) {
+            $passageiros->where('tenant_id', app('currentTenantId'));
+        }
+        $passageirosTotal = $passageiros->count();
+
         $revenueToday = Ride::query()
             ->whereDate('paid_at', today())
             ->where('payment_status', 'paid')
@@ -50,6 +61,9 @@ class StatsOverview extends StatsOverviewWidget
             Stat::make('Motoristas online', (string) $driversOnline)
                 ->description("De {$driversTotal} cadastrados")
                 ->color('success'),
+            Stat::make('Passageiros cadastrados', (string) $passageirosTotal)
+                ->description("Motoristas cadastrados: {$driversTotal}")
+                ->color('gray'),
             Stat::make('Comissão do dia', 'R$ '.number_format((float) $revenueToday, 2, ',', '.'))
                 ->description('R$ '.number_format((float) $grossToday, 2, ',', '.').' bruto')
                 ->color('info'),
