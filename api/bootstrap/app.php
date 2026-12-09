@@ -30,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('withdrawals:reconcile')->everyTenMinutes();
         $schedule->command('payments:reconcile-pending')->everyTenMinutes();
         $schedule->command('payments:expire-stale')->daily();
+        $schedule->command('rides:close-abandoned')->everyTenMinutes();
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->render(function (InvalidArgumentException $e, Request $request) {
