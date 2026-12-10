@@ -76,9 +76,10 @@ class RideController extends Controller
             $city,
             null,
             'destino',
+            allowDestinationOnly: true,
         );
         foreach (array_values($data['stops'] ?? []) as $i => $stop) {
-            $this->serviceArea->assertWithinServiceArea((float) $stop['lat'], (float) $stop['lng'], $city, null, 'parada '.($i + 1));
+            $this->serviceArea->assertWithinServiceArea((float) $stop['lat'], (float) $stop['lng'], $city, null, 'parada '.($i + 1), allowDestinationOnly: true);
         }
 
         $ride = $this->rideService->request($request->user(), $data);
@@ -123,9 +124,10 @@ class RideController extends Controller
             $city,
             null,
             'destino',
+            allowDestinationOnly: true,
         );
         foreach (array_values($data['stops'] ?? []) as $i => $stop) {
-            $this->serviceArea->assertWithinServiceArea((float) $stop['lat'], (float) $stop['lng'], $city, null, 'parada '.($i + 1));
+            $this->serviceArea->assertWithinServiceArea((float) $stop['lat'], (float) $stop['lng'], $city, null, 'parada '.($i + 1), allowDestinationOnly: true);
         }
 
         $estimate = app(\App\Domains\Rides\Services\FareCalculatorService::class)->estimate(

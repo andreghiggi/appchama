@@ -13,7 +13,7 @@ trait EnsuresCityDepartureCoordinates
     {
         $this->coordinateCorrectionMessage = null;
 
-        if (empty($data['rides_enabled'])) {
+        if (empty($data['rides_enabled']) && empty($data['destination_only'])) {
             return $data;
         }
 

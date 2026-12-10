@@ -32,6 +32,7 @@ class City extends Model
         'active',
         'rides_enabled',
         'driver_signup_enabled',
+        'destination_only',
         'departure_address',
         'departure_lat',
         'departure_lng',
@@ -52,6 +53,7 @@ class City extends Model
             'active' => 'boolean',
             'rides_enabled' => 'boolean',
             'driver_signup_enabled' => 'boolean',
+            'destination_only' => 'boolean',
             'departure_lat' => 'decimal:7',
             'departure_lng' => 'decimal:7',
         ];
