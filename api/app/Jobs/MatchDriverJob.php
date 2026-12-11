@@ -6,6 +6,7 @@ use App\Domains\Drivers\Services\DriverLocationService;
 use App\Domains\Rides\Services\RideOfferService;
 use App\Events\RideOfferReceived;
 use App\Events\RideStatusChanged;
+use App\Models\City;
 use App\Models\Ride;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -146,6 +147,7 @@ class MatchDriverJob implements ShouldQueue
         $declined = $offerService->declinedBy($this->rideId);
 
         $nearby = $locationService->findNearby($ride->city_id, (float) $ride->origin_lat, (float) $ride->origin_lng, self::MAX_RADIUS_KM);
+        $nearby = $this->dentroDoLimite($ride, $nearby);
         usort($nearby, fn (array $a, array $b) => $a['distance_km'] <=> $b['distance_km']);
 
         // Pega do mais perto para o mais longe, ampliando o raio de 1 em 1 km, até completar $limit motoristas.
@@ -184,6 +186,30 @@ class MatchDriverJob implements ShouldQueue
         Cache::put($this->offeredKey(), array_values(array_unique(array_merge($offered, $ids))), self::STATE_TTL);
 
         return $escolhidos;
+    }
+
+    /**
+     * Tira quem está longe demais do embarque ou fora da área da cidade. Quem está com passageiro no carro já tem
+     * regra própria (embarque perto do destino atual).
+     */
+    private function dentroDoLimite(Ride $ride, array $nearby): array
+    {
+        $city = City::query()->withoutGlobalScopes()->find($ride->city_id);
+
+        if (! $city) {
+            return $nearby;
+        }
+
+        return array_values(array_filter($nearby, function (array $c) use ($city): bool {
+            $lat = $c['driver']->current_lat ?? null;
+            $lng = $c['driver']->current_lng ?? null;
+
+            return isset($c['chained_after']) || $city->podeChamarMotorista(
+                (float) $c['distance_km'],
+                $lat === null ? null : (float) $lat,
+                $lng === null ? null : (float) $lng,
+            );
+        }));
     }
 
     /** Mantém vivo o estado da busca enquanto a corrida estiver pendente (espera sem limite de minutos). */
