@@ -161,7 +161,7 @@ class CityDepartureCoordinateService
      */
     public function normalizeCity(City $city, bool $autoCorrect = true): array
     {
-        if (! $city->rides_enabled || trim((string) $city->name) === '' || trim((string) $city->state) === '') {
+        if ((! $city->rides_enabled && ! $city->destination_only) || trim((string) $city->name) === '' || trim((string) $city->state) === '') {
             return ['corrected' => false, 'message' => null];
         }
 

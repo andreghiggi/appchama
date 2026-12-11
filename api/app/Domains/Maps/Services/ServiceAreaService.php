@@ -82,7 +82,35 @@ class ServiceAreaService
         return $this->distanceKm($lat, $lng, $centerLat, $centerLng) <= ($maxKm ?? $this->maxRadiusKm());
     }
 
-    public function assertWithinServiceArea(float $lat, float $lng, ?City $city, ?Driver $driver = null, string $field = 'localização'): void
+    /**
+     * Cidades marcadas como "so destino" (ex.: aeroporto): o passageiro pode ir ate la, mas nao sair de la.
+     *
+     * @return \Illuminate\Support\Collection<int, City>
+     */
+    public function destinationOnlyCities(): \Illuminate\Support\Collection
+    {
+        return City::query()
+            ->where('active', true)
+            ->where('destination_only', true)
+            ->get()
+            ->filter(fn (City $c) => $this->resolveDepartureCenter($c) !== null)
+            ->values();
+    }
+
+    /** O ponto esta a ate maxRadiusKm do centro de alguma cidade "so destino"? */
+    public function isInsideDestinationOnlyArea(float $lat, float $lng, iterable $destinationCities): bool
+    {
+        foreach ($destinationCities as $dest) {
+            $c = $this->resolveDepartureCenter($dest);
+            if ($c && $this->isWithinRadius($lat, $lng, $c['latitude'], $c['longitude'])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function assertWithinServiceArea(float $lat, float $lng, ?City $city, ?Driver $driver = null, string $field = 'localização', bool $allowDestinationOnly = false): void
     {
         if ($city && ! $city->acceptsRides()) {
             throw new HttpResponseException(
@@ -101,6 +129,10 @@ class ServiceAreaService
         $cityLabel = $city?->name ?? 'da área de operação';
 
         if (! $this->isWithinRadius($lat, $lng, $center['latitude'], $center['longitude'])) {
+            if ($allowDestinationOnly && $this->isInsideDestinationOnlyArea($lat, $lng, $this->destinationOnlyCities())) {
+                return;
+            }
+
             throw new HttpResponseException(
                 Response::json([
                     'message' => "A {$field} deve estar a no máximo {$this->maxRadiusKm()} km do centro de {$cityLabel}.",

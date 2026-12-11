@@ -35,7 +35,17 @@ class PushService
 
         try {
             $response = Http::timeout(5)->acceptJson()->post(self::ENDPOINT, $messages);
-            $this->limparTokensInvalidos($tokens, (array) $response->json('data', []));
+            $tickets = (array) $response->json('data', []);
+            $this->limparTokensInvalidos($tokens, $tickets);
+            // Erros do Expo (credencial do FCM/APNs, mensagem grande etc.) apareciam em branco: agora ficam no log.
+            foreach ($tickets as $ticket) {
+                if (is_array($ticket) && ($ticket['status'] ?? '') === 'error' && ($ticket['details']['error'] ?? '') !== 'DeviceNotRegistered') {
+                    Log::warning('push.recusado', ['user_id' => $userId, 'canal' => $canal, 'erro' => $ticket['message'] ?? '', 'detalhe' => $ticket['details'] ?? null]);
+                }
+            }
+            if (! $response->successful()) {
+                Log::warning('push.http', ['user_id' => $userId, 'status' => $response->status(), 'corpo' => mb_substr((string) $response->body(), 0, 300)]);
+            }
         } catch (\Throwable $e) {
             Log::warning('push.falhou', ['user_id' => $userId, 'erro' => $e->getMessage()]);
         }

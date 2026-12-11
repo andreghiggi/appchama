@@ -91,6 +91,7 @@ class GeocodeController extends Controller
         }
 
         $results = $this->withPlaces($data['q'], $search['results'], $center, $maxRadiusKm);
+        $results = $this->withDestinationOnlyResults($data['q'], $results, $city, $maxRadiusKm);
 
         return response()->json([
             'results' => $results,
@@ -105,6 +106,41 @@ class GeocodeController extends Controller
                 'label' => $center['label'],
             ],
         ]);
+    }
+
+    /**
+     * Cidades "so destino" (ex.: aeroporto de Porto Alegre) entram na busca como opcao de destino,
+     * mesmo estando a mais de 50 km da cidade de saida.
+     *
+     * @param  list<array{latitude: float, longitude: float, label: string}>  $results
+     * @return list<array{latitude: float, longitude: float, label: string}>
+     */
+    private function withDestinationOnlyResults(string $query, array $results, City $originCity, float $maxRadiusKm): array
+    {
+        $vistos = array_map(fn (array $r) => mb_strtolower($r['label']), $results);
+
+        foreach ($this->serviceArea->destinationOnlyCities() as $dest) {
+            if ($dest->id === $originCity->id) {
+                continue;
+            }
+            $c = $this->serviceArea->resolveDepartureCenter($dest);
+            if (! $c) {
+                continue;
+            }
+
+            $busca = $this->mapbox->searchWithMeta($this->contextualQuery($query, $dest), $c['latitude'], $c['longitude'], $maxRadiusKm, useBbox: true);
+            $extras = $this->withPlaces($query, $busca['results'], $c, $maxRadiusKm);
+
+            foreach (array_slice($extras, 0, 4) as $extra) {
+                $chave = mb_strtolower($extra['label']);
+                if (! in_array($chave, $vistos, true)) {
+                    $vistos[] = $chave;
+                    $results[] = $extra;
+                }
+            }
+        }
+
+        return $results;
     }
 
     /**

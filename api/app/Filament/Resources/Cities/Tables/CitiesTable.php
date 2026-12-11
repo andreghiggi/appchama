@@ -18,6 +18,7 @@ class CitiesTable
                 TextColumn::make('name')->label('Cidade')->searchable(),
                 TextColumn::make('state')->label('UF'),
                 IconColumn::make('rides_enabled')->label('Corridas')->boolean(),
+                IconColumn::make('destination_only')->label('Só destino')->boolean(),
                 IconColumn::make('driver_signup_enabled')->label('Cadastro motorista')->boolean(),
                 TextColumn::make('base_fare')->label('Bandeirada')->money('BRL'),
                 TextColumn::make('price_per_km')->label('R$/km')->money('BRL'),

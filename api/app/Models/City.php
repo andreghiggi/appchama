@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Domains\Maps\Services\ServiceAreaService;
 use App\Models\Concerns\BelongsToTenant;
 use App\Observers\CityObserver;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
@@ -32,6 +33,9 @@ class City extends Model
         'active',
         'rides_enabled',
         'driver_signup_enabled',
+        'destination_only',
+        'offer_max_km',
+        'zone_radius_km',
         'departure_address',
         'departure_lat',
         'departure_lng',
@@ -52,6 +56,9 @@ class City extends Model
             'active' => 'boolean',
             'rides_enabled' => 'boolean',
             'driver_signup_enabled' => 'boolean',
+            'destination_only' => 'boolean',
+            'offer_max_km' => 'decimal:1',
+            'zone_radius_km' => 'decimal:1',
             'departure_lat' => 'decimal:7',
             'departure_lng' => 'decimal:7',
         ];
@@ -83,6 +90,30 @@ class City extends Model
         return $this->active
             && $this->rides_enabled
             && $this->hasValidDepartureCoordinates();
+    }
+
+    /**
+     * Um motorista nesta posicao pode ser chamado? Respeita a distancia maxima ate o embarque e a area da cidade;
+     * campo vazio no cadastro desliga a respectiva regra.
+     */
+    public function podeChamarMotorista(float $distanciaAteEmbarqueKm, ?float $lat, ?float $lng): bool
+    {
+        if ((float) $this->offer_max_km > 0 && $distanciaAteEmbarqueKm > (float) $this->offer_max_km) {
+            return false;
+        }
+
+        if ((float) $this->zone_radius_km <= 0 || ! $this->hasValidDepartureCoordinates()) {
+            return true;
+        }
+
+        if ($lat === null || $lng === null) {
+            return false;
+        }
+
+        $area = app(ServiceAreaService::class);
+
+        return $area->distanceKm($lat, $lng, self::normalizeCoordinate($this->departure_lat), self::normalizeCoordinate($this->departure_lng))
+            <= (float) $this->zone_radius_km;
     }
 
     public function hasValidDepartureCoordinates(): bool
