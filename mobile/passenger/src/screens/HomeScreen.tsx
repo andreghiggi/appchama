@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Animated,
   Keyboard,
   Linking,
   Platform,
@@ -56,8 +55,8 @@ type RideEstimate = {
 export default function HomeScreen({ onRideActive }: Props) {
   const { user } = useAuth();
   const { height: alturaTela } = useWindowDimensions();
-  // Mapa movel: comeca recolhido; ao escolher o destino expande; o passageiro pode alternar pela alca.
-  const [mapaManual, setMapaManual] = useState<boolean | null>(null);
+  // O mapa ocupa todo o espaco que sobra (como no app do motorista); a alca deixa ele ainda maior.
+  const [mapaExpandido, setMapaExpandido] = useState(false);
   // A busca de endereco abre numa tela propria (o teclado nao mexe no tamanho da tela do mapa).
   const [busca, setBusca] = useState<null | 'origem' | 'destino' | 'parada'>(null);
   // Paradas no caminho (na ordem em que o passageiro quer passar). Cada parada soma um adicional ao valor.
@@ -113,13 +112,8 @@ export default function HomeScreen({ onRideActive }: Props) {
     longitude: region.longitude,
   };
 
-  // em celular baixo o mapa não cresce sozinho: o formulário e o valor precisam aparecer inteiros
-  const mapaExpandido = mapaManual ?? (Boolean(destinationPoint) && alturaTela >= 760);
-  const alturaAlvoMapa = Math.round(alturaTela * (mapaExpandido ? 0.36 : 0.2));
-  const alturaMapa = useRef(new Animated.Value(alturaAlvoMapa)).current;
-  useEffect(() => {
-    Animated.timing(alturaMapa, { toValue: alturaAlvoMapa, duration: 220, useNativeDriver: false }).start();
-  }, [alturaAlvoMapa]);
+  // altura minima do mapa; o formulario encolhe e ganha rolagem quando nao couber
+  const alturaMinimaMapa = Math.round(alturaTela * (mapaExpandido ? 0.62 : alturaTela >= 700 ? 0.42 : 0.34));
 
   const routePoints = useMemo(() => {
     if (fareEstimate?.routePoints.length) return fareEstimate.routePoints;
@@ -548,7 +542,7 @@ export default function HomeScreen({ onRideActive }: Props) {
   const selectDestination = async (item: GeocodeResult) => {
     escolhaRecenteRef.current = Date.now();
     Keyboard.dismiss();
-    setMapaManual(null);
+    setMapaExpandido(false);
     const frozenPickup = {
       latitude: activePickup.latitude,
       longitude: activePickup.longitude,
@@ -575,7 +569,7 @@ export default function HomeScreen({ onRideActive }: Props) {
 
   const clearDestination = () => {
     setStops([]);
-    setMapaManual(null);
+    setMapaExpandido(false);
     setDestination('');
     setDestinationPoint(null);
     setPickupPoint(null);
@@ -627,7 +621,7 @@ export default function HomeScreen({ onRideActive }: Props) {
 
   return (
     <View style={styles.container}>
-      <Animated.View style={[styles.mapWrap, { height: alturaMapa }]}>
+      <View style={[styles.mapWrap, { minHeight: alturaMinimaMapa }]}>
         <AppMap
           style={styles.map}
           region={mapRegion}
@@ -654,8 +648,8 @@ export default function HomeScreen({ onRideActive }: Props) {
           ) : null}
         </AppMap>
         <MapLocateButton onPress={centerOnUser} loading={locating} />
-      </Animated.View>
-      <Pressable style={styles.alca} onPress={() => setMapaManual(!mapaExpandido)} hitSlop={6}>
+      </View>
+      <Pressable style={styles.alca} onPress={() => setMapaExpandido(!mapaExpandido)} hitSlop={6}>
         <View style={styles.alcaBarra} />
         <Text style={styles.alcaTexto}>{mapaExpandido ? 'Recolher mapa' : 'Expandir mapa'}</Text>
       </Pressable>
@@ -835,11 +829,11 @@ export default function HomeScreen({ onRideActive }: Props) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.bg },
-  mapWrap: { position: 'relative', overflow: 'hidden' },
+  mapWrap: { flex: 1, position: 'relative', overflow: 'hidden' },
   alca: { alignItems: 'center', paddingVertical: 6, backgroundColor: theme.paper },
   alcaBarra: { width: 38, height: 4, borderRadius: 2, backgroundColor: theme.line, marginBottom: 3 },
   alcaTexto: { fontSize: 11, color: theme.textSecondary, fontWeight: '600' },
-  map: { flex: 1, minHeight: 240 },
+  map: { flex: 1 },
   locationBanner: {
     backgroundColor: '#FEF3C7',
     paddingHorizontal: 16,
@@ -862,7 +856,8 @@ const styles = StyleSheet.create({
   },
   areaErrorText: { color: '#991B1B', fontSize: 12, fontWeight: '600', lineHeight: 16 },
   sheetScroll: {
-    flex: 1,
+    flexGrow: 0,
+    flexShrink: 1,
   },
   sheet: {
     backgroundColor: theme.paper,

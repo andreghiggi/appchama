@@ -133,6 +133,19 @@ class CityForm
                             ->columnSpanFull(),
                     ])
                     ->columns(2),
+                Section::make('Quem recebe a chamada')
+                    ->description('Evita chamar motorista que está longe do passageiro. Sem ninguém dentro destes limites, a corrida fica procurando até aparecer um motorista ou o passageiro cancelar.')
+                    ->schema([
+                        TextInput::make('offer_max_km')
+                            ->label('Chamar motoristas até quantos km do embarque')
+                            ->numeric()->minValue(1)->maxValue(50)->step(0.5)->default(5)->suffix('km')
+                            ->helperText('Padrão 5 km. Deixe vazio para não limitar.'),
+                        TextInput::make('zone_radius_km')
+                            ->label('Área da cidade (raio a partir do ponto de partida)')
+                            ->numeric()->minValue(1)->maxValue(100)->step(0.5)->suffix('km')
+                            ->helperText('Opcional. Motorista fora deste círculo não recebe chamada, mesmo perto do embarque. Deixe vazio para não usar.'),
+                    ])
+                    ->columns(2),
                 Section::make('Corrida com passageiro no carro')
                     ->description('Permite ao motorista aceitar a próxima corrida enquanto ainda leva um passageiro, depois de concluir parte do trajeto.')
                     ->schema([
