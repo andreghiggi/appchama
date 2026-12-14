@@ -10,7 +10,7 @@ class DeviceToken extends Model
 {
     use BelongsToTenant, HasUuids;
 
-    protected $fillable = ['tenant_id', 'user_id', 'token', 'platform', 'last_used_at'];
+    protected $fillable = ['tenant_id', 'user_id', 'token', 'platform', 'canais', 'last_used_at'];
 
     protected function casts(): array
     {

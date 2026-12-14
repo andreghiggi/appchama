@@ -22,6 +22,7 @@ class Ride extends Model
         'origin_lat',
         'origin_lng',
         'origin_address',
+        'origin_reference',
         'destination_lat',
         'destination_lng',
         'destination_address',

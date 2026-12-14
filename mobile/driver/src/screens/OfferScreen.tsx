@@ -142,6 +142,7 @@ export default function OfferScreen({ ride, expiresIn, onAccepted, onDismiss }: 
 
           <Text style={styles.ponto}>Embarque{trecho(minEmbarque, ateEmbarque) ? ` · ${trecho(minEmbarque, ateEmbarque)}` : ''}</Text>
           <Text style={styles.endereco}>{ride.origin_address ?? 'Próximo a você'}</Text>
+          {ride.origin_reference ? <Text style={styles.endereco}>Referência: {ride.origin_reference}</Text> : null}
           {paradas.map((p, i) => (
             <View key={`${p.lat},${p.lng},${i}`}>
               <Text style={[styles.ponto, styles.pontoSeguinte]}>Parada {i + 1}</Text>

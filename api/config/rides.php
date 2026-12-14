@@ -22,6 +22,13 @@ return [
         'max_pickup_km' => (float) env('RIDE_CHAIN_MAX_PICKUP_KM', 5.0),
     ],
 
+    /*
+     | Atender o estado todo (embarque e destino em qualquer cidade do RS). A cidade cadastrada mais perto do embarque
+     | dá a tabela de preço; Admin > Cidades segue valendo para ajustar uma cidade. false = volta ao limite de 50 km.
+     */
+    'estado_todo' => (bool) env('RIDES_ESTADO_TODO', true),
+    'estado_raio_km' => (float) env('RIDES_ESTADO_RAIO_KM', 700),
+
     // Telefone de passageiro pode abrir cadastro de motorista (contas separadas). true = volta a bloquear.
     'bloquear_passageiro_virar_motorista' => (bool) env('RIDES_BLOQUEAR_PASSAGEIRO_MOTORISTA', false),
 ];

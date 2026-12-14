@@ -23,7 +23,7 @@ try {
     $ajustar(['departure_lat' => -29.2356, 'departure_lng' => -51.8711, 'offer_max_km' => 5, 'zone_radius_km' => null]);
     $loc = new class extends DriverLocationService {
         public array $lista = [];
-        public function findNearby(string $cityId, float $lat, float $lng, float $radiusKm = 50, int $limit = 20): array
+        public function findNearby(string $cityId, float $lat, float $lng, float $radiusKm = 50, int $limit = 20, ?string $tenantId = null): array
         {
             return array_map(fn ($d) => ['driver' => (object) ['user_id' => $d[0], 'current_lat' => $d[2] ?? -29.2356, 'current_lng' => $d[3] ?? -51.8711], 'distance_km' => $d[1]], $this->lista);
         }
