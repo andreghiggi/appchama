@@ -53,6 +53,22 @@ type RideEstimate = {
   routePoints: Array<{ latitude: number; longitude: number }>;
 };
 
+type Quando = { rotulo: string; data: () => Date | null };
+const amanha = (h: number) => () => {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  d.setHours(h, 0, 0, 0);
+  return d;
+};
+const QUANDO_OPCOES: Quando[] = [
+  { rotulo: 'Agora', data: () => null },
+  { rotulo: 'Em 1 hora', data: () => new Date(Date.now() + 60 * 60000) },
+  { rotulo: 'Em 3 horas', data: () => new Date(Date.now() + 180 * 60000) },
+  { rotulo: 'Amanhã 7h', data: amanha(7) },
+  { rotulo: 'Amanhã 12h', data: amanha(12) },
+  { rotulo: 'Amanhã 18h', data: amanha(18) },
+];
+
 const PAY_OPCOES: { id: 'app' | 'direct_pix' | 'direct_cash' | 'direct_card_machine'; rotulo: string }[] = [
   { id: 'app', rotulo: 'Pagar no app' },
   { id: 'direct_pix', rotulo: 'Pix ao motorista' },
@@ -119,6 +135,7 @@ export default function HomeScreen({ onRideActive }: Props) {
       Alert.alert('Atalho', e instanceof Error ? e.message : 'Não foi possível salvar.');
     }
   };
+  const [quandoIdx, setQuandoIdx] = useState(0);
   const [payPref, setPayPref] = useState<'app' | 'direct_pix' | 'direct_cash' | 'direct_card_machine'>('app');
   const [cashChange, setCashChange] = useState('');
   const [originSuggestions, setOriginSuggestions] = useState<GeocodeResult[]>([]);
@@ -632,6 +649,7 @@ export default function HomeScreen({ onRideActive }: Props) {
         origin_address: originAddress,
         ...(pickupReference.trim() ? { origin_reference: pickupReference.trim().slice(0, 120) } : {}),
         pay_preference: payPref,
+        ...(quandoIdx > 0 ? { scheduled_for: QUANDO_OPCOES[quandoIdx].data()?.toISOString() } : {}),
         ...(payPref === 'direct_cash' && Number(cashChange.replace(',', '.')) > 0
           ? { cash_change_for: Number(cashChange.replace(',', '.')) }
           : {}),
@@ -642,7 +660,13 @@ export default function HomeScreen({ onRideActive }: Props) {
           ? { stops: stops.map((p) => ({ lat: p.latitude, lng: p.longitude, address: p.label })) }
           : {}),
       });
-      onRideActive(ride);
+      if (ride.status === 'scheduled') {
+        Alert.alert('Corrida agendada', `Pronto! Vamos procurar o motorista perto de ${QUANDO_OPCOES[quandoIdx].data()?.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) ?? ''}. Você recebe um aviso. Para cancelar, vá na aba Corridas.`);
+        setQuandoIdx(0);
+        clearDestination();
+      } else {
+        onRideActive(ride);
+      }
     } catch (e: unknown) {
       Alert.alert('Erro', e instanceof Error ? e.message : 'Não foi possível solicitar corrida');
     } finally {
@@ -757,6 +781,13 @@ export default function HomeScreen({ onRideActive }: Props) {
             ))}
           </View>
         ) : null}
+        <View style={styles.payRow}>
+          {QUANDO_OPCOES.map((o, i) => (
+            <Pressable key={o.rotulo} onPress={() => setQuandoIdx(i)} style={[styles.payChip, quandoIdx === i && styles.payChipOn]}>
+              <Text style={[styles.payChipText, quandoIdx === i && styles.payChipTextOn]}>{i === 0 ? '🕒 ' : ''}{o.rotulo}</Text>
+            </Pressable>
+          ))}
+        </View>
         <View style={styles.payRow}>
           {PAY_OPCOES.map((o) => (
             <Pressable key={o.id} onPress={() => setPayPref(o.id)} style={[styles.payChip, payPref === o.id && styles.payChipOn]}>

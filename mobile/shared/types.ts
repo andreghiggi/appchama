@@ -74,6 +74,7 @@ export type Ride = {
   final_fare?: ApiNumber;
   driver_net_amount?: ApiNumber;
   distance_km?: ApiNumber;
+  scheduled_for?: string | null;
   payment_status?: 'pending' | 'paid' | 'failed';
   payment_method?: 'pix' | 'credit_card' | 'direct_driver' | null;
   pay_preference?: 'app' | 'direct_pix' | 'direct_cash' | 'direct_card_machine' | null;

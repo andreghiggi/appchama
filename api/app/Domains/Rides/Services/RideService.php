@@ -53,11 +53,19 @@ class RideService
             'left_at' => null,
         ], $data['stops'] ?? [], array_keys($data['stops'] ?? []));
 
+        $agendada = null;
+        if (! empty($data['scheduled_for'])) {
+            $agendada = \Illuminate\Support\Carbon::parse($data['scheduled_for']);
+            abort_if($agendada->lt(now()->addMinutes(30)), 422, 'Agende com pelo menos 30 minutos de antecedência.');
+            abort_if($agendada->gt(now()->addDays(7)), 422, 'Dá para agendar no máximo 7 dias à frente.');
+        }
+
         $ride = Ride::query()->create([
             'tenant_id' => $passenger->tenant_id,
             'city_id' => $city->id,
             'passenger_id' => $passenger->id,
-            'status' => 'searching',
+            'status' => $agendada ? 'scheduled' : 'searching',
+            'scheduled_for' => $agendada,
             'origin_lat' => $data['origin_lat'],
             'origin_lng' => $data['origin_lng'],
             'origin_address' => $data['origin_address'] ?? null,
@@ -76,11 +84,22 @@ class RideService
             'requested_at' => now(),
         ]);
 
-        $this->startMatching($ride);
+        if (! $agendada) {
+            $this->startMatching($ride);
+        }
 
         event(new RideStatusChanged($ride));
 
         return $ride->fresh(['passenger', 'city']);
+    }
+
+    /** Chegou a hora: a corrida agendada passa a procurar motorista. */
+    public function activateScheduled(Ride $ride): void
+    {
+        $this->transition($ride, 'searching', ['requested_at' => now()]);
+        $ride->refresh();
+        app(\App\Domains\Notifications\Services\PushService::class)->toUser($ride->passenger_id, 'Sua corrida agendada', 'Estamos procurando um motorista para o horário combinado.', ['tipo' => 'corrida', 'ride_id' => $ride->id, 'status' => 'searching']);
+        $this->startMatching($ride);
     }
 
     /** Primeira tentativa síncrona; retentativas agendadas vão para a fila appchama. */
@@ -335,6 +354,7 @@ class RideService
     private function transition(Ride $ride, string $status, array $extra = []): void
     {
         $allowed = [
+            'scheduled' => ['searching', 'canceled_by_passenger'],
             'requested' => ['searching', 'canceled_by_passenger'],
             'searching' => ['accepted', 'no_drivers_available', 'canceled_by_passenger'],
             'accepted' => ['driver_arrived', 'canceled_by_passenger', 'canceled_by_driver'],

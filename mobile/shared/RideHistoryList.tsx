@@ -146,6 +146,25 @@ Corrida: ${formatBrl(Number(item.final_fare))}`
               </Text>
               <Text style={styles.valor}>{formatBrl(valorDaCorrida(item, papel))}</Text>
             </View>
+            {item.status === 'scheduled' ? (
+              <Pressable
+                hitSlop={6}
+                onPress={() =>
+                  Alert.alert('Cancelar corrida agendada?', item.scheduled_for ? `Marcada para ${dataBr(item.scheduled_for)}.` : '', [
+                    { text: 'Manter', style: 'cancel' },
+                    {
+                      text: 'Cancelar corrida',
+                      style: 'destructive',
+                      onPress: () => {
+                        api.cancelRide(item.id, 'Agendamento cancelado').then(() => carregar(1, true)).catch((e) => Alert.alert('Cancelar', e instanceof Error ? e.message : 'Não foi possível cancelar.'));
+                      },
+                    },
+                  ])
+                }
+              >
+                <Text style={{ color: '#D32F2F', fontWeight: '700', marginTop: 6, fontSize: 12 }}>Cancelar agendamento</Text>
+              </Pressable>
+            ) : null}
             {item.status === 'completed' ? (
               <Pressable
                 hitSlop={6}
