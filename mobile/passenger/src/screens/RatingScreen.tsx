@@ -11,6 +11,16 @@ type Props = {
 };
 
 export default function RatingScreen({ ride, onDone }: Props) {
+  const [pref, setPref] = useState<'favorite' | 'blocked' | 'none'>('none');
+  const marcar = async (kind: 'favorite' | 'blocked') => {
+    const novo = pref === kind ? 'none' : kind;
+    try {
+      await api.setDriverPref(ride.id, novo);
+      setPref(novo);
+    } catch (e: unknown) {
+      Alert.alert('Erro', e instanceof Error ? e.message : 'Não foi possível salvar.');
+    }
+  };
   const [score, setScore] = useState(5);
   const [comment, setComment] = useState('');
 
@@ -43,6 +53,16 @@ export default function RatingScreen({ ride, onDone }: Props) {
         value={comment}
         onChangeText={setComment}
       />
+      {ride.driver ? (
+        <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'center', marginBottom: 12 }}>
+          <Pressable onPress={() => marcar('favorite')} style={{ padding: 10, borderRadius: 12, borderWidth: 1, borderColor: theme.line, backgroundColor: pref === 'favorite' ? theme.amber : theme.paper }}>
+            <Text style={{ fontWeight: '700', color: theme.ink }}>{pref === 'favorite' ? '★ Favorito' : '☆ Favoritar motorista'}</Text>
+          </Pressable>
+          <Pressable onPress={() => marcar('blocked')} style={{ padding: 10, borderRadius: 12, borderWidth: 1, borderColor: theme.line, backgroundColor: pref === 'blocked' ? '#D32F2F' : theme.paper }}>
+            <Text style={{ fontWeight: '700', color: pref === 'blocked' ? '#fff' : theme.ink }}>{pref === 'blocked' ? 'Bloqueado' : 'Não quero este motorista'}</Text>
+          </Pressable>
+        </View>
+      ) : null}
       <Pressable style={styles.button} onPress={submit}>
         <Text style={styles.buttonText}>Enviar avaliação</Text>
       </Pressable>

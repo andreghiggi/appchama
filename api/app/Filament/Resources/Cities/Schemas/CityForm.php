@@ -109,6 +109,14 @@ class CityForm
                             ->step(0.01)
                             ->default(3.00)
                             ->prefix('R$'),
+                        Toggle::make('wait_rule_enabled')
+                            ->label('Cobrar tempo de espera')
+                            ->helperText('Depois que o motorista toca em "Cheguei", o passageiro tem a tolerância abaixo; passou disso, cobra por minuto (some ao valor da corrida). Os dois apps mostram o contador.')
+                            ->default(false)
+                            ->columnSpanFull(),
+                        TextInput::make('wait_free_min')->label('Tolerância sem cobrar (minutos)')->numeric()->minValue(0)->maxValue(60)->default(3),
+                        TextInput::make('wait_fee_per_min')->label('Valor por minuto de espera (R$)')->numeric()->minValue(0)->step(0.01)->default(0.50)->prefix('R$'),
+                        TextInput::make('wait_max_min')->label('Máximo de minutos cobrados')->numeric()->minValue(1)->maxValue(120)->default(20),
                         Select::make('fare_mode')
                             ->label('Como as faixas de km são cobradas')
                             ->options([

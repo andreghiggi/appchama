@@ -88,7 +88,7 @@ class RidePaymentService
     {
         $tenant = $this->tenantForRide($ride);
         $ride->loadMissing('passenger');
-        $latest = $ride->payments()->latest()->first();
+        $latest = $ride->payments()->where('status', 'pending')->latest()->first() ?? $ride->payments()->latest()->first();
 
         $asaasCapabilities = app(AsaasAccountService::class)->availablePaymentMethods($tenant);
 
@@ -97,10 +97,13 @@ class RidePaymentService
             'status' => $ride->status,
             'payment_status' => $ride->payment_status,
             'payment_method' => $ride->payment_method,
-            'amount' => (float) ($ride->final_fare ?? $ride->estimated_fare ?? 0),
+            'amount' => $ride->payment_method === 'direct_driver' ? (float) ($ride->final_fare ?? $ride->estimated_fare ?? 0) : app(CouponService::class)->valorCobrado($ride),
+            'discount' => (float) $ride->discount_amount,
             'driver_net_amount' => $ride->driver_net_amount !== null ? (float) $ride->driver_net_amount : null,
-            'methods_enabled' => $this->enabledMethods($tenant),
-            'payment_methods' => $this->listPaymentMethods($tenant),
+            'prepaid' => (bool) $ride->prepaid,
+            'cancel_fee' => (bool) $ride->prepaid ? app(PrepaidRideService::class)->taxaCancelamento($tenant) : null,
+            'methods_enabled' => array_merge($this->enabledMethods($tenant), $ride->prepaid ? ['direct_driver' => false] : []),
+            'payment_methods' => array_values(array_filter($this->listPaymentMethods($tenant), fn (array $m) => ! ($ride->prepaid && $m['id'] === 'direct_driver'))),
             'asaas_capabilities' => $asaasCapabilities,
             // Asaas em modo de teste (sandbox): Pix e cartao reais nao concluem; o app avisa e oferece pagar direto ao motorista
             'test_mode' => ($tenant->asaas_environment ?? '') === 'sandbox',
@@ -132,7 +135,7 @@ class RidePaymentService
 
     public function initiatePayment(Ride $ride, string $method, ?string $successUrl = null, ?string $cancelUrl = null): array
     {
-        abort_unless($ride->status === 'awaiting_payment', 422, 'Corrida não aguarda pagamento.');
+        abort_unless($ride->aceitaPagamento(), 422, 'Corrida não aguarda pagamento.');
         abort_unless($ride->payment_status === 'pending', 422, 'Pagamento já processado.');
 
         $existing = $ride->payments()
@@ -173,7 +176,7 @@ class RidePaymentService
      */
     public function choosePaymentMethod(Ride $ride, string $method, ?string $directMethod = null, ?float $changeFor = null): array
     {
-        abort_unless($ride->status === 'awaiting_payment', 422, 'Corrida não aguarda pagamento.');
+        abort_unless($ride->status === 'awaiting_payment' && ! $ride->prepaid, 422, $ride->prepaid ? 'Esta corrida longa é paga antes, pelo aplicativo.' : 'Corrida não aguarda pagamento.');
         abort_unless($ride->payment_status === 'pending', 422, 'Pagamento já processado.');
         abort_unless($method === 'direct_driver', 422, 'Use o endpoint de pagamento para Pix ou cartão.');
 
@@ -256,6 +259,24 @@ class RidePaymentService
         return $this->markRidePaid($ride, $method ?? $ride->payment_method ?? 'pix', $asaasPaymentId);
     }
 
+    /** Fim de uma corrida longa ja paga: encerra, registra a divisao e libera o saldo do motorista. */
+    public function settlePrepaid(Ride $ride): Ride
+    {
+        return DB::transaction(function () use ($ride): Ride {
+            $ride = Ride::query()->lockForUpdate()->findOrFail($ride->id);
+            if ($ride->status === 'completed') {
+                return $ride;
+            }
+            $ride->update(['status' => 'completed', 'completed_at' => $ride->completed_at ?? now()]);
+            $fresh = $ride->fresh(['passenger', 'driver.user', 'city']);
+            app(FeeSplitService::class)->record($fresh, (string) $fresh->payment_method);
+            $this->walletService->creditFromRide($fresh, true);
+            app(CouponService::class)->consumir($fresh);
+
+            return $fresh;
+        });
+    }
+
     private function markRidePaid(Ride $ride, string $method, ?string $asaasPaymentId): Ride
     {
         return DB::transaction(function () use ($ride, $method, $asaasPaymentId): Ride {
@@ -291,6 +312,13 @@ class RidePaymentService
                 ]);
             }
 
+            // Corrida longa paga antes de terminar: so registra o pagamento. Termina e credita o motorista no fim da corrida.
+            if ($ride->prepaid && $ride->status !== 'awaiting_payment') {
+                $ride->update(['payment_status' => 'paid', 'payment_method' => $method, 'paid_at' => now()]);
+
+                return $ride->fresh(['passenger', 'driver.user', 'city']);
+            }
+
             $ride->update([
                 'status' => 'completed',
                 'payment_status' => 'paid',
@@ -303,6 +331,7 @@ class RidePaymentService
             $freshRide = $ride->fresh(['passenger', 'driver.user', 'city']);
             app(FeeSplitService::class)->record($freshRide, $method);
             $this->walletService->creditFromRide($freshRide, $addToBalance);
+            app(CouponService::class)->consumir($freshRide);
             // Pix/cartao: os 15% ja ficaram retidos (so o liquido cai na carteira). Direto: o motorista ficou com o dinheiro, entao os 15% saem da carteira.
             if (! $addToBalance) {
                 $this->walletService->debitCommissionForRide($freshRide);

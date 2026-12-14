@@ -38,6 +38,10 @@ class User extends Authenticatable implements FilamentUser
         'home_lat',
         'home_lng',
         'asaas_customer_id',
+        'referral_code',
+        'referred_by',
+        'emergency_name',
+        'emergency_phone',
     ];
 
     protected $hidden = [

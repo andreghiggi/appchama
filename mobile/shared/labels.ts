@@ -1,6 +1,7 @@
 export function rideStatusLabel(status: string): string {
   const map: Record<string, string> = {
     requested: 'Solicitada',
+    scheduled: 'Agendada',
     searching: 'Buscando motorista',
     accepted: 'Aceita',
     driver_arrived: 'Motorista chegou',

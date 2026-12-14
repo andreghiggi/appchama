@@ -22,6 +22,8 @@ import {
   type GeocodeResult,
 } from '../../../shared/geocode';
 import { formatBrl } from '../../../shared/fare';
+import { NECESSIDADES } from '../../../shared/necessidades';
+import type { SavedAddress } from '../../../shared/types';
 import { distanciaMetros } from '../../../shared/geo';
 import { requestCurrentLocation, startLocationWatch } from '../../../shared/location';
 import { regiaoPadrao } from '../../../shared/mapaPadrao';
@@ -51,6 +53,22 @@ type RideEstimate = {
   stopsFee: number;
   routePoints: Array<{ latitude: number; longitude: number }>;
 };
+
+type Quando = { rotulo: string; data: () => Date | null };
+const amanha = (h: number) => () => {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  d.setHours(h, 0, 0, 0);
+  return d;
+};
+const QUANDO_OPCOES: Quando[] = [
+  { rotulo: 'Agora', data: () => null },
+  { rotulo: 'Em 1 hora', data: () => new Date(Date.now() + 60 * 60000) },
+  { rotulo: 'Em 3 horas', data: () => new Date(Date.now() + 180 * 60000) },
+  { rotulo: 'Amanhã 7h', data: amanha(7) },
+  { rotulo: 'Amanhã 12h', data: amanha(12) },
+  { rotulo: 'Amanhã 18h', data: amanha(18) },
+];
 
 const PAY_OPCOES: { id: 'app' | 'direct_pix' | 'direct_cash' | 'direct_card_machine'; rotulo: string }[] = [
   { id: 'app', rotulo: 'Pagar no app' },
@@ -103,7 +121,43 @@ export default function HomeScreen({ onRideActive }: Props) {
   const [originEditing, setOriginEditing] = useState(false);
   const [originText, setOriginText] = useState('');
   const [pickupReference, setPickupReference] = useState('');
-  const [payPref, setPayPref] = useState<'app' | 'direct_pix' | 'direct_cash' | 'direct_card_machine'>('app');
+  const [atalhos, setAtalhos] = useState<SavedAddress[]>([]);
+  useEffect(() => {
+    api.listSavedAddresses().then(setAtalhos).catch(() => undefined);
+  }, []);
+  const salvarAtalho = async (rotulo: 'Casa' | 'Trabalho') => {
+    if (!destinationPoint) return;
+    try {
+      const antigo = atalhos.find((a) => a.label === rotulo);
+      if (antigo) await api.deleteSavedAddress(antigo.id);
+      await api.saveAddress(rotulo, destinationPoint.label, destinationPoint.latitude, destinationPoint.longitude);
+      setAtalhos(await api.listSavedAddresses());
+    } catch (e) {
+      Alert.alert('Atalho', e instanceof Error ? e.message : 'Não foi possível salvar.');
+    }
+  };
+  const [empresa, setEmpresa] = useState<{ id: string; name: string } | null>(null);
+  const [cupom, setCupom] = useState('');
+  const [cupomOk, setCupomOk] = useState<{ code: string; discount: number; pay: number } | null>(null);
+  useEffect(() => {
+    api.myCompany().then(setEmpresa).catch(() => undefined);
+  }, []);
+  const aplicarCupom = async () => {
+    if (!fareEstimate || !city) return;
+    try {
+      setCupomOk(await api.validateCoupon(cupom.trim(), fareEstimate.fare, city.id));
+    } catch (e) {
+      setCupomOk(null);
+      Alert.alert('Cupom', e instanceof Error ? e.message : 'Cupom inválido.');
+    }
+  };
+  const [prepago, setPrepago] = useState<{ km: number; fee: number } | null>(null);
+  const [needs, setNeeds] = useState<string[]>([]);
+  const [outraPessoa, setOutraPessoa] = useState(false);
+  const [riderName, setRiderName] = useState('');
+  const [riderPhone, setRiderPhone] = useState('');
+  const [quandoIdx, setQuandoIdx] = useState(0);
+  const [payPref, setPayPref] = useState<'app' | 'direct_pix' | 'direct_cash' | 'direct_card_machine' | 'company'>('app');
   const [cashChange, setCashChange] = useState('');
   const [originSuggestions, setOriginSuggestions] = useState<GeocodeResult[]>([]);
   const originTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -519,8 +573,11 @@ export default function HomeScreen({ onRideActive }: Props) {
             : buildRoutePoints(origin, destinationPoint),
         });
         setEstimateError(null);
+        setPrepago(estimate.prepaid ? { km: estimate.prepay_km ?? 100, fee: estimate.prepay_cancel_fee ?? 0 } : null);
+        if (estimate.prepaid) setPayPref('app');
       } catch (e: unknown) {
         if (!cancelled) {
+          setPrepago(null);
           setFareEstimate(null);
           setEstimateError(e instanceof Error ? e.message : 'Não foi possível estimar a corrida.');
         }
@@ -616,6 +673,10 @@ export default function HomeScreen({ onRideActive }: Props) {
         origin_address: originAddress,
         ...(pickupReference.trim() ? { origin_reference: pickupReference.trim().slice(0, 120) } : {}),
         pay_preference: payPref,
+        ...(cupomOk && payPref === 'app' ? { coupon_code: cupomOk.code } : {}),
+        ...(needs.length ? { needs } : {}),
+        ...(outraPessoa && riderName.trim() ? { rider_name: riderName.trim(), ...(riderPhone.replace(/\D/g, '').length >= 10 ? { rider_phone: riderPhone.replace(/\D/g, '') } : {}) } : {}),
+        ...(quandoIdx > 0 ? { scheduled_for: QUANDO_OPCOES[quandoIdx].data()?.toISOString() } : {}),
         ...(payPref === 'direct_cash' && Number(cashChange.replace(',', '.')) > 0
           ? { cash_change_for: Number(cashChange.replace(',', '.')) }
           : {}),
@@ -626,7 +687,13 @@ export default function HomeScreen({ onRideActive }: Props) {
           ? { stops: stops.map((p) => ({ lat: p.latitude, lng: p.longitude, address: p.label })) }
           : {}),
       });
-      onRideActive(ride);
+      if (ride.status === 'scheduled') {
+        Alert.alert('Corrida agendada', `Pronto! Vamos procurar o motorista perto de ${QUANDO_OPCOES[quandoIdx].data()?.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) ?? ''}. Você recebe um aviso. Para cancelar, vá na aba Corridas.`);
+        setQuandoIdx(0);
+        clearDestination();
+      } else {
+        onRideActive(ride);
+      }
     } catch (e: unknown) {
       Alert.alert('Erro', e instanceof Error ? e.message : 'Não foi possível solicitar corrida');
     } finally {
@@ -722,14 +789,78 @@ export default function HomeScreen({ onRideActive }: Props) {
           maxLength={120}
           returnKeyType="done"
         />
+        {!destinationPoint && atalhos.length > 0 ? (
+          <View style={styles.payRow}>
+            {atalhos.slice(0, 4).map((a) => (
+              <Pressable key={a.id} style={styles.payChip} onPress={() => void selectDestination({ latitude: Number(a.lat), longitude: Number(a.lng), label: a.address })}>
+                <Text style={styles.payChipText}>{a.label === 'Casa' ? '🏠 ' : a.label === 'Trabalho' ? '💼 ' : '📌 '}{a.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+        {destinationPoint ? (
+          <View style={styles.payRow}>
+            <Text style={styles.payChipText}>Salvar destino como:</Text>
+            {(['Casa', 'Trabalho'] as const).map((r) => (
+              <Pressable key={r} style={styles.payChip} onPress={() => void salvarAtalho(r)}>
+                <Text style={styles.payChipText}>{r === 'Casa' ? '🏠 Casa' : '💼 Trabalho'}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
         <View style={styles.payRow}>
+          {QUANDO_OPCOES.map((o, i) => (
+            <Pressable key={o.rotulo} onPress={() => setQuandoIdx(i)} style={[styles.payChip, quandoIdx === i && styles.payChipOn]}>
+              <Text style={[styles.payChipText, quandoIdx === i && styles.payChipTextOn]}>{i === 0 ? '🕒 ' : ''}{o.rotulo}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <View style={styles.payRow}>
+          {NECESSIDADES.map((n) => (
+            <Pressable key={n.id} onPress={() => setNeeds((l) => (l.includes(n.id) ? l.filter((x) => x !== n.id) : [...l, n.id]))} style={[styles.payChip, needs.includes(n.id) && styles.payChipOn]}>
+              <Text style={[styles.payChipText, needs.includes(n.id) && styles.payChipTextOn]}>{n.rotulo}</Text>
+            </Pressable>
+          ))}
+          <Pressable onPress={() => setOutraPessoa((v) => !v)} style={[styles.payChip, outraPessoa && styles.payChipOn]}>
+            <Text style={[styles.payChipText, outraPessoa && styles.payChipTextOn]}>👤 Para outra pessoa</Text>
+          </Pressable>
+        </View>
+        {outraPessoa ? (
+          <View style={{ gap: 6 }}>
+            <TextInput style={styles.referenceInput} value={riderName} onChangeText={setRiderName} placeholder="Nome de quem vai viajar" placeholderTextColor="#8A93A0" maxLength={80} />
+            <TextInput style={styles.referenceInput} value={riderPhone} onChangeText={setRiderPhone} placeholder="Telefone dela (opcional)" placeholderTextColor="#8A93A0" keyboardType="phone-pad" maxLength={16} />
+          </View>
+        ) : null}
+        {prepago ? (
+          <View style={{ backgroundColor: '#FFF8DB', borderRadius: 10, padding: 10, marginTop: 6 }}>
+            <Text style={{ fontWeight: '800', color: theme.ink, fontSize: 13 }}>Corrida longa: pagamento antecipado</Text>
+            <Text style={{ color: theme.ink, fontSize: 12, marginTop: 2 }}>
+              Acima de {prepago.km} km o pagamento é feito pelo app (Pix ou cartão) logo depois que o motorista aceitar, antes dele sair.
+              Se você cancelar antes de ele sair, devolvemos o valor inteiro. Cancelando com ele já a caminho, devolvemos menos {formatBrl(prepago.fee)}.
+            </Text>
+          </View>
+        ) : (
+        <View style={styles.payRow}>
+          {empresa ? (
+            <Pressable onPress={() => setPayPref('company')} style={[styles.payChip, payPref === 'company' && styles.payChipOn]}>
+              <Text style={[styles.payChipText, payPref === 'company' && styles.payChipTextOn]}>🏢 {empresa.name}</Text>
+            </Pressable>
+          ) : null}
           {PAY_OPCOES.map((o) => (
             <Pressable key={o.id} onPress={() => setPayPref(o.id)} style={[styles.payChip, payPref === o.id && styles.payChipOn]}>
               <Text style={[styles.payChipText, payPref === o.id && styles.payChipTextOn]}>{o.rotulo}</Text>
             </Pressable>
           ))}
         </View>
-        {payPref === 'direct_cash' ? (
+        )}
+        {fareEstimate && (payPref === 'app' || prepago) ? (
+          <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
+            <TextInput style={[styles.referenceInput, { flex: 1, marginTop: 0 }]} value={cupom} onChangeText={(t) => { setCupom(t); setCupomOk(null); }} placeholder="Cupom de desconto" placeholderTextColor="#8A93A0" autoCapitalize="characters" maxLength={30} />
+            <Pressable style={styles.payChip} onPress={aplicarCupom}><Text style={styles.payChipText}>Aplicar</Text></Pressable>
+          </View>
+        ) : null}
+        {cupomOk ? <Text style={styles.payChipText}>🎟 Desconto de {formatBrl(cupomOk.discount)}: você paga {formatBrl(cupomOk.pay)}</Text> : null}
+        {!prepago && payPref === 'direct_cash' ? (
           <TextInput
             style={styles.referenceInput}
             value={cashChange}

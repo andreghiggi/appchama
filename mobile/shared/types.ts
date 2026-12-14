@@ -11,6 +11,8 @@ export type User = {
   home_postal_code?: string | null;
   home_city?: string | null;
   home_state?: string | null;
+  emergency_name?: string | null;
+  emergency_phone?: string | null;
   home_lat?: ApiNumber | null;
   home_lng?: ApiNumber | null;
   driver?: DriverProfile;
@@ -65,6 +67,9 @@ export type Ride = {
   origin_lng: ApiNumber;
   origin_address?: string;
   origin_reference?: string | null;
+  needs?: string[] | null;
+  rider_name?: string | null;
+  rider_phone?: string | null;
   destination_lat?: ApiNumber;
   destination_lng?: ApiNumber;
   destination_address?: string;
@@ -72,9 +77,15 @@ export type Ride = {
   final_fare?: ApiNumber;
   driver_net_amount?: ApiNumber;
   distance_km?: ApiNumber;
-  payment_status?: 'pending' | 'paid' | 'failed';
+  scheduled_for?: string | null;
+  prepaid?: boolean;
+  arrived_at?: string | null;
+  company_id?: string | null;
+  discount_amount?: ApiNumber | null;
+  en_route_at?: string | null;
+  payment_status?: 'pending' | 'paid' | 'failed' | 'refunded';
   payment_method?: 'pix' | 'credit_card' | 'direct_driver' | null;
-  pay_preference?: 'app' | 'direct_pix' | 'direct_cash' | 'direct_card_machine' | null;
+  pay_preference?: 'app' | 'direct_pix' | 'direct_cash' | 'direct_card_machine' | 'company' | null;
   direct_method?: DirectMethod | null;
   cash_change_for?: ApiNumber | null;
   commission_amount?: number | null;
@@ -205,6 +216,10 @@ export type SupportTicket = {
   created_at?: string | null;
   messages?: SupportMessage[];
 };
+
+export type RideMessage = { id: string; body: string; mine: boolean; created_at: string };
+
+export type SavedAddress = { id: string; label: string; address: string; lat: number | string; lng: number | string };
 
 export type GeocodeResult = {
   latitude: number;

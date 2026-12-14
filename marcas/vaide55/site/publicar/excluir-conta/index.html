@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Excluir conta · Vai de 55</title>
+<style>
+body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:#fff;color:#1b1b1b;line-height:1.6}
+header{background:#111;color:#fcd200;padding:18px 16px;font-weight:800;font-size:20px}
+main{max-width:760px;margin:0 auto;padding:24px 16px 56px}
+h1{font-size:26px;line-height:1.25} h2{font-size:18px;margin-top:28px}
+a{color:#7a5c00} nav a{margin-right:14px;font-size:14px}
+input,select,button{font:inherit;padding:12px;border-radius:8px;border:1px solid #888;width:100%;box-sizing:border-box;margin-top:6px}
+button{background:#fcd200;border-color:#fcd200;font-weight:700;cursor:pointer} button.perigo{background:#b91c1c;border-color:#b91c1c;color:#fff}
+#msg{margin-top:14px;font-weight:600} mark{background:#ffe27a}
+</style>
+</head>
+<body>
+<header>Vai de 55</header>
+<main>
+<nav><a href="/privacidade/">Privacidade</a><a href="/termos/">Termos de uso</a><a href="/excluir-conta/">Excluir conta</a></nav>
+<h1>Excluir conta</h1>
+
+<p>Você pode excluir a sua conta dentro do aplicativo (<b>Ajuda e suporte &gt; Excluir minha conta</b>) ou por aqui.</p>
+<p><b>O que é apagado:</b> nome, telefone, e-mail, CPF, endereços, documentos do motorista (inclusive a foto da CNH), chave Pix e o acesso. <b>O que fica:</b> registros de corridas e financeiros, sem identificação direta, pelo prazo exigido em lei. Motoristas com saldo na carteira precisam sacar antes, e não é possível excluir com corrida em andamento.</p>
+<h2>Excluir pelo site</h2>
+<label>Tipo de conta<select id="papel"><option value="passenger">Passageiro</option><option value="driver">Motorista</option></select></label>
+<label>Telefone com DDD (só números)<input id="tel" inputmode="numeric" autocomplete="tel" placeholder="51999999999"></label>
+<button id="pedir" type="button">Receber código por SMS</button>
+<div id="passo2" hidden>
+<label>Código recebido<input id="cod" inputmode="numeric" maxlength="6"></label>
+<button id="excluir" type="button" class="perigo">Excluir minha conta</button>
+</div>
+<p id="msg" role="status"></p>
+<p>Não recebeu o código? Peça a exclusão por wanderleyjr.2929@gmail.com ou WhatsApp (51) 99205-3162; atendemos em até 15 dias.</p>
+<script>
+(function () {
+  var API = 'https://api.vaide55.com.br/api/v1', $ = function (i) { return document.getElementById(i); };
+  function fala(t) { $('msg').textContent = t; }
+  function chama(caminho, metodo, corpo, token) {
+    var h = { 'Accept': 'application/json', 'Content-Type': 'application/json' };
+    if (token) h.Authorization = 'Bearer ' + token;
+    return fetch(API + caminho, { method: metodo, headers: h, body: JSON.stringify(corpo) }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.message || 'Não foi possível concluir agora.'); return j; });
+    });
+  }
+  function tel() { return $('tel').value.replace(/\D/g, ''); }
+  $('pedir').onclick = function () {
+    if (tel().length < 10) return fala('Informe o telefone com DDD.');
+    fala('Enviando…');
+    chama('/auth/otp/send', 'POST', { phone: tel(), tenant_slug: 'vaide55', intent: 'login' }).then(function (j) {
+      if (j.user_exists === false) return fala('Não encontramos conta com este telefone.');
+      $('passo2').hidden = false; fala('Código enviado por SMS.');
+    }).catch(function (e) { fala(e.message); });
+  };
+  $('excluir').onclick = function () {
+    if (!confirm('Excluir a conta em definitivo? Não dá para desfazer.')) return;
+    fala('Excluindo…');
+    chama('/auth/otp/verify', 'POST', { phone: tel(), code: $('cod').value.trim(), tenant_slug: 'vaide55', role: $('papel').value })
+      .then(function (j) { return chama('/account', 'DELETE', { confirm: 'EXCLUIR' }, j.token); })
+      .then(function () { $('passo2').hidden = true; fala('Conta excluída. Seus dados pessoais foram apagados.'); })
+      .catch(function (e) { fala(e.message); });
+  };
+})();
+</script>
+
+</main>
+</body>
+</html>

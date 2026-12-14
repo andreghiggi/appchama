@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { api } from '../../../shared/api';
 import DriverCard from '../../../shared/DriverCard';
 import { formatBrl } from '../../../shared/fare';
 import { theme } from '../../../shared/theme';
@@ -11,6 +12,15 @@ type Props = {
 };
 
 export default function TripSummaryScreen({ ride, onConfirm }: Props) {
+  const abrirRecibo = async () => {
+    try {
+      const { url } = await api.receiptLink(ride.id);
+      await Linking.openURL(url);
+    } catch (e) {
+      Alert.alert('Recibo', e instanceof Error ? e.message : 'Não foi possível abrir o recibo.');
+    }
+  };
+
   const fare = Number(ride.final_fare ?? ride.estimated_fare ?? 0);
   const distance = ride.distance_km != null ? `${Number(ride.distance_km).toFixed(1).replace('.', ',')} km` : '—';
 
@@ -40,6 +50,10 @@ export default function TripSummaryScreen({ ride, onConfirm }: Props) {
       ) : null}
 
       {ride.driver?.user ? <DriverCard ride={ride} /> : null}
+
+      <Pressable onPress={abrirRecibo} style={{ paddingVertical: 12 }}>
+        <Text style={{ textAlign: 'center', fontWeight: '700', color: theme.ink }}>Ver recibo (salvar em PDF)</Text>
+      </Pressable>
 
       <Pressable style={styles.button} onPress={onConfirm}>
         <Text style={styles.buttonText}>Confirmar e avaliar</Text>
