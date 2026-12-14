@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Domains\Notifications\Services\PushService;
 use App\Http\Controllers\Controller;
+use App\Models\PassengerDriverPref;
 use App\Models\Ride;
 use App\Models\RideMessage;
 use App\Models\SosAlert;
@@ -101,6 +102,34 @@ class RideSocialController extends Controller
         abort_unless($ride->status === 'completed', 422, 'O recibo só existe depois que a corrida termina.');
 
         return response()->json(['url' => URL::temporarySignedRoute('recibo', now()->addDays(7), ['ride' => $ride->id])]);
+    }
+
+    /** Favoritar, bloquear ou limpar o motorista desta corrida (so o passageiro). */
+    public function setPref(Request $request, Ride $ride): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($ride->passenger_id === $user->id && $ride->driver_id, 404);
+        $d = $request->validate(['kind' => ['required', 'in:favorite,blocked,none']]);
+
+        $q = PassengerDriverPref::query()->where('passenger_id', $user->id)->where('driver_id', $ride->driver_id);
+        if ($d['kind'] === 'none') {
+            $q->delete();
+        } else {
+            PassengerDriverPref::query()->updateOrCreate(
+                ['passenger_id' => $user->id, 'driver_id' => $ride->driver_id],
+                ['tenant_id' => $ride->tenant_id, 'kind' => $d['kind']],
+            );
+        }
+
+        return response()->json(['kind' => $d['kind']]);
+    }
+
+    public function prefs(Request $request): JsonResponse
+    {
+        $lista = PassengerDriverPref::query()->where('passenger_id', $request->user()->id)->get(['driver_id', 'kind']);
+        $nomes = User::withoutGlobalScopes()->whereIn('id', $lista->pluck('driver_id'))->pluck('name', 'id');
+
+        return response()->json(['data' => $lista->map(fn ($p) => ['driver_id' => $p->driver_id, 'kind' => $p->kind, 'name' => $nomes[$p->driver_id] ?? 'Motorista'])->values()]);
     }
 
     private function exigirParticipante(Ride $ride, User $user): void

@@ -52,6 +52,10 @@ export default function WalletScreen({ onBack }: Props) {
     has_card_machine?: boolean;
     withdraw_quote?: { minimum: number; free_per_week: number; used_this_week: number; free_left: number; fee: number };
   } | null>(null);
+  const [grafico, setGrafico] = useState<{ days: { date: string; rides: number; net: number }[]; total: number } | null>(null);
+  useEffect(() => {
+    api.earningsChart(14).then(setGrafico).catch(() => undefined);
+  }, []);
   const [pixKey, setPixKey] = useState('');
   const [pixType, setPixType] = useState<(typeof PIX_TYPES)[number]>('EVP');
   const [amount, setAmount] = useState('');
@@ -302,6 +306,23 @@ export default function WalletScreen({ onBack }: Props) {
       >
         <Text style={styles.btnSecondaryText}>{wallet?.has_card_machine ? '✓ Tenho maquininha (toque para desligar)' : 'Tenho maquininha de cartão (receber corridas na maquininha)'}</Text>
       </Pressable>
+
+      {grafico ? (
+        <View style={{ marginVertical: 8 }}>
+          <Text style={styles.sectionTitle}>Seus ganhos (14 dias)</Text>
+          <Text style={styles.hint}>Total: {formatBrl(grafico.total)}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 90, gap: 3, marginTop: 6 }}>
+            {grafico.days.map((d) => {
+              const max = Math.max(1, ...grafico.days.map((x) => x.net));
+              return <View key={d.date} style={{ flex: 1, height: Math.max(3, (d.net / max) * 90), backgroundColor: d.net > 0 ? theme.amber : theme.line, borderRadius: 3 }} />;
+            })}
+          </View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Text style={styles.hint}>{grafico.days[0]?.date.slice(8)}/{grafico.days[0]?.date.slice(5, 7)}</Text>
+            <Text style={styles.hint}>hoje</Text>
+          </View>
+        </View>
+      ) : null}
 
       <Text style={styles.sectionTitle}>Solicitar saque</Text>
       <Text style={styles.hint}>

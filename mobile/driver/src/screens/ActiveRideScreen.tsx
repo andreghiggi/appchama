@@ -21,6 +21,7 @@ import { AppMap, AppMarker, AppRoute } from '../../../shared/SimpleMap';
 import { rideStatusLabel } from '../../../shared/labels';
 import { theme } from '../../../shared/theme';
 import { AdicionaisMotorista } from '../../../shared/AdicionaisCorrida';
+import { rotuloNecessidade } from '../../../shared/necessidades';
 import AcoesCorrida from '../../../shared/AcoesCorrida';
 import QrGrade from '../../../shared/QrGrade';
 import type { DirectMethod, NextRide, Ride } from '../../../shared/types';
@@ -323,6 +324,13 @@ export default function ActiveRideScreen({ rideId, onDone, nextRide }: Props) {
             ) : null}
           </View>
         </View>
+
+        {(ride.needs?.length || ride.rider_name) && ['accepted', 'driver_arrived', 'in_progress'].includes(ride.status) ? (
+          <View style={styles.paradas}>
+            {ride.rider_name ? <Text style={styles.paradaLinha}>Quem viaja: {ride.rider_name}{ride.rider_phone ? ` · ${ride.rider_phone}` : ''}</Text> : null}
+            {ride.needs?.length ? <Text style={styles.paradaLinha}>Precisa de: {ride.needs.map(rotuloNecessidade).join(' · ')}</Text> : null}
+          </View>
+        ) : null}
 
         {ride.origin_reference && ['accepted', 'driver_arrived'].includes(ride.status) ? (
           <View style={styles.paradas}>

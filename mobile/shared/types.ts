@@ -67,6 +67,9 @@ export type Ride = {
   origin_lng: ApiNumber;
   origin_address?: string;
   origin_reference?: string | null;
+  needs?: string[] | null;
+  rider_name?: string | null;
+  rider_phone?: string | null;
   destination_lat?: ApiNumber;
   destination_lng?: ApiNumber;
   destination_address?: string;

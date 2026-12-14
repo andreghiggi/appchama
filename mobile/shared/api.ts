@@ -363,6 +363,10 @@ export const api = {
   saveAddress: (label: string, address: string, lat: number, lng: number) =>
     request<SavedAddress>('/saved-addresses', { method: 'POST', body: JSON.stringify({ label, address, lat, lng }) }),
   deleteSavedAddress: (id: string) => request<unknown>(`/saved-addresses/${id}`, { method: 'DELETE' }),
+  setDriverPref: (rideId: string, kind: 'favorite' | 'blocked' | 'none') =>
+    request<{ kind: string }>(`/rides/${rideId}/driver-pref`, { method: 'POST', body: JSON.stringify({ kind }) }),
+  earningsChart: (days = 14) =>
+    request<{ days: { date: string; rides: number; net: number }[]; total: number }>(`/drivers/earnings-chart?days=${days}`),
   getDirectPix: (id: string) => request<{ amount: number; copy_paste: string; qr_matrix: number[][] }>(`/rides/${id}/direct-pix`),
   getWithdrawalQuote: () =>
     request<{ minimum: number; free_per_week: number; used_this_week: number; free_left: number; fee: number }>('/drivers/withdrawals/quote'),

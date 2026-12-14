@@ -22,6 +22,7 @@ import {
   type GeocodeResult,
 } from '../../../shared/geocode';
 import { formatBrl } from '../../../shared/fare';
+import { NECESSIDADES } from '../../../shared/necessidades';
 import type { SavedAddress } from '../../../shared/types';
 import { distanciaMetros } from '../../../shared/geo';
 import { requestCurrentLocation, startLocationWatch } from '../../../shared/location';
@@ -135,6 +136,10 @@ export default function HomeScreen({ onRideActive }: Props) {
       Alert.alert('Atalho', e instanceof Error ? e.message : 'Não foi possível salvar.');
     }
   };
+  const [needs, setNeeds] = useState<string[]>([]);
+  const [outraPessoa, setOutraPessoa] = useState(false);
+  const [riderName, setRiderName] = useState('');
+  const [riderPhone, setRiderPhone] = useState('');
   const [quandoIdx, setQuandoIdx] = useState(0);
   const [payPref, setPayPref] = useState<'app' | 'direct_pix' | 'direct_cash' | 'direct_card_machine'>('app');
   const [cashChange, setCashChange] = useState('');
@@ -649,6 +654,8 @@ export default function HomeScreen({ onRideActive }: Props) {
         origin_address: originAddress,
         ...(pickupReference.trim() ? { origin_reference: pickupReference.trim().slice(0, 120) } : {}),
         pay_preference: payPref,
+        ...(needs.length ? { needs } : {}),
+        ...(outraPessoa && riderName.trim() ? { rider_name: riderName.trim(), ...(riderPhone.replace(/\D/g, '').length >= 10 ? { rider_phone: riderPhone.replace(/\D/g, '') } : {}) } : {}),
         ...(quandoIdx > 0 ? { scheduled_for: QUANDO_OPCOES[quandoIdx].data()?.toISOString() } : {}),
         ...(payPref === 'direct_cash' && Number(cashChange.replace(',', '.')) > 0
           ? { cash_change_for: Number(cashChange.replace(',', '.')) }
@@ -788,6 +795,22 @@ export default function HomeScreen({ onRideActive }: Props) {
             </Pressable>
           ))}
         </View>
+        <View style={styles.payRow}>
+          {NECESSIDADES.map((n) => (
+            <Pressable key={n.id} onPress={() => setNeeds((l) => (l.includes(n.id) ? l.filter((x) => x !== n.id) : [...l, n.id]))} style={[styles.payChip, needs.includes(n.id) && styles.payChipOn]}>
+              <Text style={[styles.payChipText, needs.includes(n.id) && styles.payChipTextOn]}>{n.rotulo}</Text>
+            </Pressable>
+          ))}
+          <Pressable onPress={() => setOutraPessoa((v) => !v)} style={[styles.payChip, outraPessoa && styles.payChipOn]}>
+            <Text style={[styles.payChipText, outraPessoa && styles.payChipTextOn]}>👤 Para outra pessoa</Text>
+          </Pressable>
+        </View>
+        {outraPessoa ? (
+          <View style={{ gap: 6 }}>
+            <TextInput style={styles.referenceInput} value={riderName} onChangeText={setRiderName} placeholder="Nome de quem vai viajar" placeholderTextColor="#8A93A0" maxLength={80} />
+            <TextInput style={styles.referenceInput} value={riderPhone} onChangeText={setRiderPhone} placeholder="Telefone dela (opcional)" placeholderTextColor="#8A93A0" keyboardType="phone-pad" maxLength={16} />
+          </View>
+        ) : null}
         <View style={styles.payRow}>
           {PAY_OPCOES.map((o) => (
             <Pressable key={o.id} onPress={() => setPayPref(o.id)} style={[styles.payChip, payPref === o.id && styles.payChipOn]}>

@@ -222,10 +222,15 @@ class MatchDriverJob implements ShouldQueue
         $exigeMaquininha = $ride->pay_preference === 'direct_card_machine';
         $carteira = app(\App\Domains\Payments\Services\DriverWalletService::class);
 
-        return array_values(array_filter($nearby, function (array $c) use ($ride, $exigeMaquininha, $carteira): bool {
+        $prefs = \App\Models\PassengerDriverPref::withoutGlobalScopes()->where('passenger_id', $ride->passenger_id)->pluck('kind', 'driver_id')->all();
+
+        $lista = array_values(array_filter($nearby, function (array $c) use ($ride, $exigeMaquininha, $carteira, $prefs): bool {
             $driver = $c['driver'];
             if (! ($driver instanceof \App\Models\Driver)) {
                 return true; // dublê de teste
+            }
+            if (($prefs[$driver->user_id] ?? null) === 'blocked') {
+                return false; // o passageiro bloqueou este motorista
             }
             if ($exigeMaquininha && ! $driver->has_card_machine) {
                 return false;
@@ -236,6 +241,15 @@ class MatchDriverJob implements ShouldQueue
 
             return $carteira->canOperate($carteira->ensureWallet($driver));
         }));
+
+        // favoritos do passageiro vem primeiro (a ordem por distancia continua dentro de cada grupo)
+        if (in_array('favorite', $prefs, true)) {
+            $favoritos = array_values(array_filter($lista, fn (array $c) => ($c['driver'] instanceof \App\Models\Driver) && ($prefs[$c['driver']->user_id] ?? null) === 'favorite'));
+            $outros = array_values(array_filter($lista, fn (array $c) => ! (($c['driver'] instanceof \App\Models\Driver) && ($prefs[$c['driver']->user_id] ?? null) === 'favorite')));
+            $lista = [...$favoritos, ...$outros];
+        }
+
+        return $lista;
     }
 
     /** Mantém vivo o estado da busca enquanto a corrida estiver pendente (espera sem limite de minutos). */
