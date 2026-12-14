@@ -22,6 +22,7 @@ import { rideStatusLabel } from '../../../shared/labels';
 import { theme } from '../../../shared/theme';
 import { AdicionaisMotorista } from '../../../shared/AdicionaisCorrida';
 import { rotuloNecessidade } from '../../../shared/necessidades';
+import EsperaContador from '../../../shared/EsperaContador';
 import AcoesCorrida from '../../../shared/AcoesCorrida';
 import QrGrade from '../../../shared/QrGrade';
 import type { DirectMethod, NextRide, Ride } from '../../../shared/types';
@@ -369,6 +370,8 @@ export default function ActiveRideScreen({ rideId, onDone, nextRide }: Props) {
             <Text style={styles.etaForte}>{etaTexto}</Text>
           </Text>
         ) : null}
+
+        <EsperaContador ride={ride} />
 
         {['accepted', 'driver_arrived', 'in_progress', 'awaiting_payment'].includes(ride.status) ? <AcoesCorrida rideId={rideId} papel="driver" /> : null}
 

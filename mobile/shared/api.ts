@@ -371,6 +371,12 @@ export const api = {
     request<{ kind: string }>(`/rides/${rideId}/driver-pref`, { method: 'POST', body: JSON.stringify({ kind }) }),
   earningsChart: (days = 14) =>
     request<{ days: { date: string; rides: number; net: number }[]; total: number }>(`/drivers/earnings-chart?days=${days}`),
+  validateCoupon: (code: string, fare: number, cityId?: string) =>
+    request<{ code: string; discount: number; pay: number; description?: string | null }>('/coupons/validate', { method: 'POST', body: JSON.stringify({ code, fare, city_id: cityId }) }),
+  getReferral: () => request<{ code: string; discount: number; already_referred: boolean }>('/referral'),
+  redeemReferral: (code: string) => request<{ coupon: string; discount: number }>('/referral/redeem', { method: 'POST', body: JSON.stringify({ code }) }),
+  myCoupons: () => request<{ data: { code: string; description?: string | null; discount: number }[] }>('/coupons/mine').then((r) => r.data),
+  myCompany: () => request<{ company: { id: string; name: string; monthly_limit: number | null; used: number } | null }>('/me/company').then((r) => r.company),
   getDirectPix: (id: string) => request<{ amount: number; copy_paste: string; qr_matrix: number[][] }>(`/rides/${id}/direct-pix`),
   getWithdrawalQuote: () =>
     request<{ minimum: number; free_per_week: number; used_this_week: number; free_left: number; fee: number }>('/drivers/withdrawals/quote'),
