@@ -11,7 +11,26 @@ class ServiceAreaService
 {
     public function maxRadiusKm(): float
     {
+        // Estado todo ligado: a "distância máxima do centro" deixa de valer; o limite passa a ser o próprio Rio Grande do Sul.
+        if ($this->estadoTodo()) {
+            return (float) config('rides.estado_raio_km', 700);
+        }
+
         return (float) config('app.geocode_max_radius_km', 50);
+    }
+
+    /** Atende embarque e destino em qualquer cidade do Rio Grande do Sul (sem cadastrar cidade por cidade). */
+    public function estadoTodo(): bool
+    {
+        return (bool) config('rides.estado_todo', true);
+    }
+
+    /** O ponto está dentro do Rio Grande do Sul? (caixa que cobre o estado; Uruguai/Argentina/SC próximos são barrados pelo CEP/geocoder e pela rota.) */
+    public function dentroDoRS(float $lat, float $lng): bool
+    {
+        return $lat >= -33.75 && $lat <= -27.05 && $lng >= -57.65 && $lng <= -49.65
+            // corta o canto de Santa Catarina e o litoral fora do mar territorial
+            && ! ($lat > -29.30 && $lng > -49.9);
     }
 
     /**
@@ -102,7 +121,7 @@ class ServiceAreaService
     {
         foreach ($destinationCities as $dest) {
             $c = $this->resolveDepartureCenter($dest);
-            if ($c && $this->isWithinRadius($lat, $lng, $c['latitude'], $c['longitude'])) {
+            if ($c && $this->isWithinRadius($lat, $lng, $c['latitude'], $c['longitude'], (float) config('app.geocode_max_radius_km', 50))) {
                 return true;
             }
         }
@@ -127,6 +146,16 @@ class ServiceAreaService
         }
 
         $cityLabel = $city?->name ?? 'da área de operação';
+
+        if ($this->estadoTodo()) {
+            if ($this->dentroDoRS($lat, $lng)) {
+                return;
+            }
+
+            throw new HttpResponseException(
+                Response::json(['message' => "A {$field} precisa estar no Rio Grande do Sul."], 422)
+            );
+        }
 
         if (! $this->isWithinRadius($lat, $lng, $center['latitude'], $center['longitude'])) {
             if ($allowDestinationOnly && $this->isInsideDestinationOnlyArea($lat, $lng, $this->destinationOnlyCities())) {
@@ -169,7 +198,7 @@ class ServiceAreaService
         return [
             'distance_km' => $distance,
             'center' => $center,
-            'within_service_area' => $distance <= $this->maxRadiusKm(),
+            'within_service_area' => $this->estadoTodo() ? $this->dentroDoRS($lat, $lng) : $distance <= $this->maxRadiusKm(),
         ];
     }
 
@@ -230,6 +259,10 @@ class ServiceAreaService
      */
     public function resolveCityForCoordinates(float $lat, float $lng, ?string $tenantId = null): ?array
     {
+        if ($this->estadoTodo() && ! $this->dentroDoRS($lat, $lng)) {
+            return null;
+        }
+
         $maxKm = $this->maxRadiusKm();
         $best = null;
 
@@ -288,6 +321,12 @@ class ServiceAreaService
             ->all();
 
         $areas = $cityNames !== [] ? implode(', ', $cityNames) : 'nenhuma cidade configurada';
+
+        if ($this->estadoTodo()) {
+            throw new HttpResponseException(
+                Response::json(['message' => 'O Vai de 55 atende o Rio Grande do Sul. Seu ponto de embarque está fora do estado.'], 422)
+            );
+        }
 
         throw new HttpResponseException(
             Response::json([

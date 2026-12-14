@@ -92,6 +92,7 @@ class GeocodeController extends Controller
 
         $results = $this->withPlaces($data['q'], $search['results'], $center, $maxRadiusKm);
         $results = $this->withDestinationOnlyResults($data['q'], $results, $city, $maxRadiusKm);
+        $results = $this->withEstadoResults($data['q'], $results, $center);
 
         return response()->json([
             'results' => $results,
@@ -106,6 +107,52 @@ class GeocodeController extends Controller
                 'label' => $center['label'],
             ],
         ]);
+    }
+
+    /**
+     * Estado todo: junta ao resultado local o que existe em qualquer cidade do RS (ex.: "Torres", "Tramandaí").
+     * Endereço com rua/número continua com o local na frente; nome de lugar ou cidade vem com o estado na frente.
+     *
+     * @param  list<array{latitude: float, longitude: float, label: string}>  $results
+     * @param  array{latitude: float, longitude: float, label: ?string}  $center
+     * @return list<array{latitude: float, longitude: float, label: string}>
+     */
+    private function withEstadoResults(string $query, array $results, array $center): array
+    {
+        if (! $this->serviceArea->estadoTodo()) {
+            return $results;
+        }
+
+        $consulta = trim($query);
+        if (! str_contains(Str::ascii(mb_strtolower($consulta)), 'rio grande do sul') && ! preg_match('/,\s*rs\s*$/i', $consulta)) {
+            $consulta .= ', Rio Grande do Sul';
+        }
+
+        $busca = $this->mapbox->searchWithMeta($consulta, $center['latitude'], $center['longitude'], $this->serviceArea->maxRadiusKm(), useBbox: false);
+        $doEstado = array_values(array_filter(
+            $busca['results'],
+            fn (array $r) => $this->serviceArea->dentroDoRS((float) $r['latitude'], (float) $r['longitude']),
+        ));
+
+        if ($doEstado === []) {
+            return $results;
+        }
+
+        $pareceEndereco = preg_match('/\d|^\s*(rua|r\.|avenida|av\.?|travessa|estrada|rodovia|alameda|praca|praça|beco)/iu', $query) === 1;
+        $mescla = $pareceEndereco ? array_merge($results, $doEstado) : array_merge($doEstado, $results);
+
+        $vistos = [];
+        $saida = [];
+        foreach ($mescla as $item) {
+            $k = round($item['latitude'], 3).','.round($item['longitude'], 3);
+            if (isset($vistos[$k])) {
+                continue;
+            }
+            $vistos[$k] = true;
+            $saida[] = $item;
+        }
+
+        return array_slice($saida, 0, 8);
     }
 
     /**
