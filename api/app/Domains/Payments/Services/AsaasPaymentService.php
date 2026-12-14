@@ -22,7 +22,7 @@ class AsaasPaymentService
         abort_unless($ride->passenger, 422, 'Passageiro não encontrado.');
 
         $customerId = $this->customers->ensureForUser($ride->passenger, $tenant);
-        $amount = (float) ($ride->final_fare ?? $ride->estimated_fare);
+        $amount = app(CouponService::class)->valorCobrado($ride);
 
         $dueDate = now()->addDay()->format('Y-m-d');
 
@@ -74,7 +74,7 @@ class AsaasPaymentService
 
         $this->customers->assertPaymentProfile($ride->passenger);
 
-        $amount = (float) ($ride->final_fare ?? $ride->estimated_fare);
+        $amount = app(CouponService::class)->valorCobrado($ride);
 
         $checkout = $this->client->post('/checkouts', [
             'billingTypes' => ['CREDIT_CARD'],

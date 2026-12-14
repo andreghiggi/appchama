@@ -79,10 +79,13 @@ export type Ride = {
   distance_km?: ApiNumber;
   scheduled_for?: string | null;
   prepaid?: boolean;
+  arrived_at?: string | null;
+  company_id?: string | null;
+  discount_amount?: ApiNumber | null;
   en_route_at?: string | null;
   payment_status?: 'pending' | 'paid' | 'failed' | 'refunded';
   payment_method?: 'pix' | 'credit_card' | 'direct_driver' | null;
-  pay_preference?: 'app' | 'direct_pix' | 'direct_cash' | 'direct_card_machine' | null;
+  pay_preference?: 'app' | 'direct_pix' | 'direct_cash' | 'direct_card_machine' | 'company' | null;
   direct_method?: DirectMethod | null;
   cash_change_for?: ApiNumber | null;
   commission_amount?: number | null;

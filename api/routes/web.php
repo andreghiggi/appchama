@@ -24,6 +24,7 @@ Route::get('/pagamento/retorno', function () {
 // Acompanhar viagem pelo link e recibo assinado (paginas abertas, sem login).
 Route::get('/t/{token}', [\App\Http\Controllers\PublicRideController::class, 'track'])->middleware('throttle:60,1');
 Route::get('/t/{token}/dados', [\App\Http\Controllers\PublicRideController::class, 'trackJson'])->middleware('throttle:30,1');
+Route::get('/fatura/{company}', [\App\Http\Controllers\PublicRideController::class, 'fatura'])->middleware('signed')->name('fatura');
 Route::get('/recibo/{ride}', [\App\Http\Controllers\PublicRideController::class, 'receipt'])->middleware('signed')->name('recibo');
 
 Route::middleware(['web', 'auth'])->group(function (): void {

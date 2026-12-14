@@ -16,6 +16,7 @@ import { mensagemPassageiro } from '../../../shared/navegacao';
 import { AppMap, AppMarker, AppRoute } from '../../../shared/SimpleMap';
 import { theme } from '../../../shared/theme';
 import { AdicionaisPassageiro } from '../../../shared/AdicionaisCorrida';
+import EsperaContador from '../../../shared/EsperaContador';
 import AcoesCorrida from '../../../shared/AcoesCorrida';
 import type { Ride } from '../../../shared/types';
 
@@ -223,6 +224,8 @@ export default function RideScreen({ ride: initial, onFinish, onCompleted, onAwa
         <View style={styles.handle} />
         {/* rola quando não couber (tela pequena ou letra grande), sem engolir o mapa */}
         <ScrollView style={styles.sheetRolagem} contentContainerStyle={styles.sheetConteudo}>
+
+        <EsperaContador ride={ride} />
 
         {ride.prepaid && ['accepted', 'driver_arrived'].includes(ride.status) ? (
           <View style={{ backgroundColor: '#FFF8DB', borderRadius: 10, padding: 10, marginBottom: 8 }}>

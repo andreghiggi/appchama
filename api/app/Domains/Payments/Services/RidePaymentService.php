@@ -97,7 +97,8 @@ class RidePaymentService
             'status' => $ride->status,
             'payment_status' => $ride->payment_status,
             'payment_method' => $ride->payment_method,
-            'amount' => (float) ($ride->final_fare ?? $ride->estimated_fare ?? 0),
+            'amount' => $ride->payment_method === 'direct_driver' ? (float) ($ride->final_fare ?? $ride->estimated_fare ?? 0) : app(CouponService::class)->valorCobrado($ride),
+            'discount' => (float) $ride->discount_amount,
             'driver_net_amount' => $ride->driver_net_amount !== null ? (float) $ride->driver_net_amount : null,
             'prepaid' => (bool) $ride->prepaid,
             'cancel_fee' => (bool) $ride->prepaid ? app(PrepaidRideService::class)->taxaCancelamento($tenant) : null,
@@ -270,6 +271,7 @@ class RidePaymentService
             $fresh = $ride->fresh(['passenger', 'driver.user', 'city']);
             app(FeeSplitService::class)->record($fresh, (string) $fresh->payment_method);
             $this->walletService->creditFromRide($fresh, true);
+            app(CouponService::class)->consumir($fresh);
 
             return $fresh;
         });
@@ -329,6 +331,7 @@ class RidePaymentService
             $freshRide = $ride->fresh(['passenger', 'driver.user', 'city']);
             app(FeeSplitService::class)->record($freshRide, $method);
             $this->walletService->creditFromRide($freshRide, $addToBalance);
+            app(CouponService::class)->consumir($freshRide);
             // Pix/cartao: os 15% ja ficaram retidos (so o liquido cai na carteira). Direto: o motorista ficou com o dinheiro, entao os 15% saem da carteira.
             if (! $addToBalance) {
                 $this->walletService->debitCommissionForRide($freshRide);

@@ -36,7 +36,8 @@ class FeeSplitService
 
         $ride->loadMissing('tenant');
         $gross = (float) $ride->final_fare;
-        $fee = (float) $ride->platform_fee_amount;
+        // cupom: quem banca o desconto e a plataforma, tirado da parte dos socios
+        $fee = (float) $ride->platform_fee_amount - (float) $ride->discount_amount;
         if ($gross <= 0 || $fee <= 0) {
             return null;
         }

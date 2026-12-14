@@ -89,6 +89,11 @@ Route::prefix('v1')->middleware(['tenant'])->group(function () {
         Route::get('/support/tickets/{supportTicket}', [SupportTicketController::class, 'show']);
         Route::post('/support/tickets/{supportTicket}/messages', [SupportTicketController::class, 'reply'])->middleware('throttle:30,1');
         Route::post('/support/tickets/{supportTicket}/close', [SupportTicketController::class, 'close']);
+        Route::get('/me/company', [\App\Http\Controllers\Api\CouponController::class, 'empresa']);
+        Route::post('/coupons/validate', [\App\Http\Controllers\Api\CouponController::class, 'validar']);
+        Route::get('/referral', [\App\Http\Controllers\Api\CouponController::class, 'indicacao']);
+        Route::post('/referral/redeem', [\App\Http\Controllers\Api\CouponController::class, 'usarIndicacao']);
+        Route::get('/coupons/mine', [\App\Http\Controllers\Api\CouponController::class, 'meus']);
         Route::post('/rides/{ride}/en-route', [RideController::class, 'enRoute']);
         Route::get('/driver-prefs', [\App\Http\Controllers\Api\RideSocialController::class, 'prefs']);
         Route::post('/rides/{ride}/driver-pref', [\App\Http\Controllers\Api\RideSocialController::class, 'setPref']);

@@ -136,13 +136,28 @@ export default function HomeScreen({ onRideActive }: Props) {
       Alert.alert('Atalho', e instanceof Error ? e.message : 'Não foi possível salvar.');
     }
   };
+  const [empresa, setEmpresa] = useState<{ id: string; name: string } | null>(null);
+  const [cupom, setCupom] = useState('');
+  const [cupomOk, setCupomOk] = useState<{ code: string; discount: number; pay: number } | null>(null);
+  useEffect(() => {
+    api.myCompany().then(setEmpresa).catch(() => undefined);
+  }, []);
+  const aplicarCupom = async () => {
+    if (!fareEstimate || !city) return;
+    try {
+      setCupomOk(await api.validateCoupon(cupom.trim(), fareEstimate.fare, city.id));
+    } catch (e) {
+      setCupomOk(null);
+      Alert.alert('Cupom', e instanceof Error ? e.message : 'Cupom inválido.');
+    }
+  };
   const [prepago, setPrepago] = useState<{ km: number; fee: number } | null>(null);
   const [needs, setNeeds] = useState<string[]>([]);
   const [outraPessoa, setOutraPessoa] = useState(false);
   const [riderName, setRiderName] = useState('');
   const [riderPhone, setRiderPhone] = useState('');
   const [quandoIdx, setQuandoIdx] = useState(0);
-  const [payPref, setPayPref] = useState<'app' | 'direct_pix' | 'direct_cash' | 'direct_card_machine'>('app');
+  const [payPref, setPayPref] = useState<'app' | 'direct_pix' | 'direct_cash' | 'direct_card_machine' | 'company'>('app');
   const [cashChange, setCashChange] = useState('');
   const [originSuggestions, setOriginSuggestions] = useState<GeocodeResult[]>([]);
   const originTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -658,6 +673,7 @@ export default function HomeScreen({ onRideActive }: Props) {
         origin_address: originAddress,
         ...(pickupReference.trim() ? { origin_reference: pickupReference.trim().slice(0, 120) } : {}),
         pay_preference: payPref,
+        ...(cupomOk && payPref === 'app' ? { coupon_code: cupomOk.code } : {}),
         ...(needs.length ? { needs } : {}),
         ...(outraPessoa && riderName.trim() ? { rider_name: riderName.trim(), ...(riderPhone.replace(/\D/g, '').length >= 10 ? { rider_phone: riderPhone.replace(/\D/g, '') } : {}) } : {}),
         ...(quandoIdx > 0 ? { scheduled_for: QUANDO_OPCOES[quandoIdx].data()?.toISOString() } : {}),
@@ -825,6 +841,11 @@ export default function HomeScreen({ onRideActive }: Props) {
           </View>
         ) : (
         <View style={styles.payRow}>
+          {empresa ? (
+            <Pressable onPress={() => setPayPref('company')} style={[styles.payChip, payPref === 'company' && styles.payChipOn]}>
+              <Text style={[styles.payChipText, payPref === 'company' && styles.payChipTextOn]}>🏢 {empresa.name}</Text>
+            </Pressable>
+          ) : null}
           {PAY_OPCOES.map((o) => (
             <Pressable key={o.id} onPress={() => setPayPref(o.id)} style={[styles.payChip, payPref === o.id && styles.payChipOn]}>
               <Text style={[styles.payChipText, payPref === o.id && styles.payChipTextOn]}>{o.rotulo}</Text>
@@ -832,6 +853,13 @@ export default function HomeScreen({ onRideActive }: Props) {
           ))}
         </View>
         )}
+        {fareEstimate && (payPref === 'app' || prepago) ? (
+          <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
+            <TextInput style={[styles.referenceInput, { flex: 1, marginTop: 0 }]} value={cupom} onChangeText={(t) => { setCupom(t); setCupomOk(null); }} placeholder="Cupom de desconto" placeholderTextColor="#8A93A0" autoCapitalize="characters" maxLength={30} />
+            <Pressable style={styles.payChip} onPress={aplicarCupom}><Text style={styles.payChipText}>Aplicar</Text></Pressable>
+          </View>
+        ) : null}
+        {cupomOk ? <Text style={styles.payChipText}>🎟 Desconto de {formatBrl(cupomOk.discount)}: você paga {formatBrl(cupomOk.pay)}</Text> : null}
         {!prepago && payPref === 'direct_cash' ? (
           <TextInput
             style={styles.referenceInput}
