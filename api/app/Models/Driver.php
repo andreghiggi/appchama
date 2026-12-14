@@ -40,6 +40,7 @@ class Driver extends Model
         'rating_avg',
         'payout_pix_key',
         'payout_pix_key_type',
+        'has_card_machine',
     ];
 
     protected function casts(): array
@@ -51,6 +52,7 @@ class Driver extends Model
             'is_female_driver' => 'boolean',
             'cnh_ear' => 'boolean',
             'online' => 'boolean',
+            'has_card_machine' => 'boolean',
             'departure_lat' => 'decimal:7',
             'departure_lng' => 'decimal:7',
             'current_lat' => 'decimal:7',

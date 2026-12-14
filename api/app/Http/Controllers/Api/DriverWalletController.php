@@ -32,6 +32,8 @@ class DriverWalletController extends Controller
             ...$summary,
             'payout_pix_key' => $driver->payout_pix_key,
             'payout_pix_key_type' => $driver->payout_pix_key_type,
+            'has_card_machine' => (bool) $driver->has_card_machine,
+            'withdraw_quote' => $this->withdrawalService->quote($driver, Tenant::query()->findOrFail($driver->user->tenant_id)),
             'needs_cpf' => blank($request->user()->cpf),
         ]);
     }
@@ -44,11 +46,13 @@ class DriverWalletController extends Controller
         $data = $request->validate([
             'pix_key' => 'required|string|max:120',
             'pix_key_type' => 'required|in:CPF,CNPJ,EMAIL,PHONE,EVP',
+            'has_card_machine' => 'nullable|boolean',
         ]);
 
         $driver->update([
             'payout_pix_key' => $data['pix_key'],
             'payout_pix_key_type' => $data['pix_key_type'],
+            ...(array_key_exists('has_card_machine', $data) ? ['has_card_machine' => (bool) $data['has_card_machine']] : []),
         ]);
 
         return response()->json(['message' => 'Chave Pix atualizada.']);
@@ -77,13 +81,24 @@ class DriverWalletController extends Controller
         abort_unless($driver, 403);
 
         $data = $request->validate([
-            'amount' => 'required|numeric|min:'.DriverWalletService::MIN_WITHDRAWAL,
+            'amount' => 'required|numeric|min:1',
         ]);
 
         $tenant = Tenant::query()->findOrFail($driver->user->tenant_id);
         $withdrawal = $this->withdrawalService->request($driver, (float) $data['amount'], $tenant);
 
         return response()->json($withdrawal, 201);
+    }
+
+    /** Antes de confirmar o saque: minimo, saques gratis que sobram e a taxa que seria cobrada. */
+    public function withdrawalQuote(Request $request): JsonResponse
+    {
+        $driver = $request->user()->driver;
+        abort_unless($driver, 403);
+
+        $tenant = Tenant::query()->findOrFail($driver->user->tenant_id);
+
+        return response()->json($this->withdrawalService->quote($driver, $tenant));
     }
 
     public function earningsReport(Request $request): JsonResponse

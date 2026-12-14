@@ -21,7 +21,8 @@ import { AppMap, AppMarker, AppRoute } from '../../../shared/SimpleMap';
 import { rideStatusLabel } from '../../../shared/labels';
 import { theme } from '../../../shared/theme';
 import { AdicionaisMotorista } from '../../../shared/AdicionaisCorrida';
-import type { NextRide, Ride } from '../../../shared/types';
+import QrGrade from '../../../shared/QrGrade';
+import type { DirectMethod, NextRide, Ride } from '../../../shared/types';
 
 type Props = {
   rideId: string;
@@ -202,10 +203,19 @@ export default function ActiveRideScreen({ rideId, onDone, nextRide }: Props) {
     }
   };
 
-  const confirmDirect = async () => {
+  const [pixDireto, setPixDireto] = useState<{ amount: number; copy_paste: string; qr_matrix: number[][] } | null>(null);
+  const mostrarPix = async () => {
+    try {
+      setPixDireto(await api.getDirectPix(rideId));
+    } catch (e: unknown) {
+      Alert.alert('Pix', e instanceof Error ? e.message : 'Cadastre sua chave Pix na carteira para receber por Pix.');
+    }
+  };
+
+  const confirmDirect = async (forma?: DirectMethod) => {
     setConfirmingDirect(true);
     try {
-      await api.confirmDirectPayment(rideId);
+      await api.confirmDirectPayment(rideId, forma);
       Alert.alert('Confirmado', 'Pagamento registrado.');
       onDone();
     } catch (e: unknown) {
@@ -422,14 +432,32 @@ export default function ActiveRideScreen({ rideId, onDone, nextRide }: Props) {
                     ? 'O passageiro escolheu pagar direto: confirme quando receber.'
                     : 'O passageiro está pagando pelo app (Pix ou cartão). Esta tela fecha sozinha quando o pagamento cair.'}
                 </Text>
-                {pagamentoDireto ? (
-                  <Pressable style={styles.button} onPress={confirmDirect} disabled={confirmingDirect}>
-                    {confirmingDirect ? (
-                      <ActivityIndicator color={theme.ink} />
-                    ) : (
-                      <Text style={styles.buttonText}>Confirmar recebimento (direto)</Text>
-                    )}
+                {pagamentoDireto && ride.direct_method === 'cash' && ride.cash_change_for ? (
+                  <Text style={styles.meta}>Passageiro vai pagar com nota de {formatBrl(Number(ride.cash_change_for))}. Troco: {formatBrl(Math.max(0, Number(ride.cash_change_for) - valorCorrida))}</Text>
+                ) : null}
+                {pagamentoDireto && (ride.direct_method === 'pix' || !ride.direct_method) ? (
+                  <Pressable style={styles.navLink} onPress={mostrarPix}>
+                    <Text style={styles.navLinkText}>Mostrar QR do meu Pix</Text>
                   </Pressable>
+                ) : null}
+                {pixDireto ? (
+                  <>
+                    <QrGrade matriz={pixDireto.qr_matrix} tamanho={200} />
+                    <Text style={styles.meta} selectable numberOfLines={3}>{pixDireto.copy_paste}</Text>
+                  </>
+                ) : null}
+                {pagamentoDireto ? (
+                  <>
+                    {(['pix', 'cash', 'card_machine'] as DirectMethod[]).map((f) => (
+                      <Pressable key={f} style={styles.button} onPress={() => confirmDirect(f)} disabled={confirmingDirect}>
+                        {confirmingDirect ? (
+                          <ActivityIndicator color={theme.ink} />
+                        ) : (
+                          <Text style={styles.buttonText}>Recebi {f === 'pix' ? 'por Pix' : f === 'cash' ? 'em dinheiro' : 'na maquininha'}</Text>
+                        )}
+                      </Pressable>
+                    ))}
+                  </>
                 ) : null}
                 <Pressable style={styles.navLink} onPress={onDone}>
                   <Text style={styles.navLinkText}>{nextRide ? 'Ir para a próxima corrida' : 'Voltar ao painel'}</Text>

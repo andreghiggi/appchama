@@ -12,7 +12,8 @@ class AsaasTransferService
     public function transferWithdrawal(DriverWithdrawal $withdrawal, Tenant $tenant): array
     {
         $payload = [
-            'value' => (float) $withdrawal->amount,
+            // a taxa do saque extra da semana fica com a plataforma: o motorista recebe o valor pedido menos a taxa
+            'value' => round((float) $withdrawal->amount - (float) $withdrawal->fee, 2),
             'operationType' => 'PIX',
             'pixAddressKey' => $withdrawal->pix_key,
             'pixAddressKeyType' => strtoupper($withdrawal->pix_key_type),

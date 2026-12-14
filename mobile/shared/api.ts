@@ -1,6 +1,6 @@
 import { API_URL, TENANT_SLUG } from './theme';
 import type { BrandConfig } from './brand';
-import type { Ride, User, City, GeocodeResult, RidePaymentInfo, DriverWalletInfo, DriverWithdrawal, SupportTicket, RideExtra, NextRide } from './types';
+import type { Ride, User, City, GeocodeResult, RidePaymentInfo, DriverWalletInfo, DriverWithdrawal, SupportTicket, RideExtra, NextRide, DirectMethod } from './types';
 
 let authToken: string | null = null;
 
@@ -339,10 +339,19 @@ export const api = {
   /** Desfaz a forma de pagamento escolhida (cartão/Pix pendente ou "pagar ao motorista") para escolher outra. */
   cancelRidePayment: (id: string) => request<RidePaymentInfo>(`/rides/${id}/payment/cancel`, { method: 'POST' }),
 
-  choosePaymentMethod: (id: string, method: 'direct_driver') =>
-    request<RidePaymentInfo>(`/rides/${id}/payment-method`, { method: 'POST', body: JSON.stringify({ method }) }),
-  confirmDirectPayment: (id: string) =>
-    request<Ride>(`/rides/${id}/confirm-direct-payment`, { method: 'POST' }),
+  choosePaymentMethod: (id: string, method: 'direct_driver', directMethod?: DirectMethod, changeFor?: number) =>
+    request<RidePaymentInfo>(`/rides/${id}/payment-method`, {
+      method: 'POST',
+      body: JSON.stringify({ method, ...(directMethod ? { direct_method: directMethod } : {}), ...(changeFor ? { change_for: changeFor } : {}) }),
+    }),
+  confirmDirectPayment: (id: string, directMethod?: DirectMethod) =>
+    request<Ride>(`/rides/${id}/confirm-direct-payment`, { method: 'POST', body: JSON.stringify(directMethod ? { direct_method: directMethod } : {}) }),
+  /** Pix direto: QR com o valor exato, na chave do motorista (sem passar pelo Asaas). */
+  getDirectPix: (id: string) => request<{ amount: number; copy_paste: string; qr_matrix: number[][] }>(`/rides/${id}/direct-pix`),
+  getWithdrawalQuote: () =>
+    request<{ minimum: number; free_per_week: number; used_this_week: number; free_left: number; fee: number }>('/drivers/withdrawals/quote'),
+  setCardMachine: (pixKey: string, pixKeyType: string, hasCardMachine: boolean) =>
+    request<{ message: string }>('/drivers/payout-account', { method: 'PUT', body: JSON.stringify({ pix_key: pixKey, pix_key_type: pixKeyType, has_card_machine: hasCardMachine }) }),
 
   getDriverWallet: () => request<DriverWalletInfo>('/drivers/wallet'),
 

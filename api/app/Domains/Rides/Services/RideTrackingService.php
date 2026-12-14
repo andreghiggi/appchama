@@ -308,6 +308,8 @@ class RideTrackingService
         $commissionPct = (float) ($ride->tenant?->platform_commission_pct ?? 15);
         $ride->setAttribute('gross_fare', round($grossFare, 2));
         $ride->setAttribute('driver_net_amount', round($grossFare * (1 - ($commissionPct / 100)), 2));
+        $ride->setAttribute('commission_amount', round($grossFare * ($commissionPct / 100), 2));
+        $ride->setAttribute('commission_pct', $commissionPct);
         return array_merge($ride->toArray(), $this->forOffer($ride, $driver));
     }
 

@@ -64,6 +64,7 @@ class DriverWalletService
 
         $balance = (float) $wallet->balance_available;
         $activated = $wallet->activated_at !== null;
+        $minSaque = (float) (\App\Models\Tenant::query()->whereKey($driver->user?->tenant_id)->value('withdraw_min_amount') ?? self::MIN_WITHDRAWAL);
         $canOperate = $this->canOperate($wallet);
         $withdrawHint = null;
         $debtHint = null;
@@ -76,8 +77,8 @@ class DriverWalletService
 
         if ($hasProcessingWithdrawal) {
             $withdrawHint = 'Há um saque em processamento. Aguarde a conclusão antes de solicitar outro.';
-        } elseif ($balance < self::MIN_WITHDRAWAL) {
-            $withdrawHint = sprintf('O saque mínimo é de R$ %s.', number_format(self::MIN_WITHDRAWAL, 2, ',', '.'));
+        } elseif ($balance < $minSaque) {
+            $withdrawHint = sprintf('O saque mínimo é de R$ %s.', number_format($minSaque, 2, ',', '.'));
         }
 
         return [
@@ -87,7 +88,7 @@ class DriverWalletService
             'prepaid_recharge_minimum' => self::MIN_TO_OPERATE,
             'min_to_operate' => self::MIN_TO_OPERATE,
             'max_negative' => self::MAX_NEGATIVE,
-            'withdraw_minimum' => self::MIN_WITHDRAWAL,
+            'withdraw_minimum' => $minSaque,
             'activated' => $activated,
             'can_operate' => $canOperate,
             'total_earnings' => (float) $wallet->total_earnings,

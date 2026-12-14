@@ -148,6 +148,7 @@ class MatchDriverJob implements ShouldQueue
 
         $nearby = $locationService->findNearby($ride->city_id, (float) $ride->origin_lat, (float) $ride->origin_lng, self::MAX_RADIUS_KM, 20, $ride->tenant_id ? (string) $ride->tenant_id : null);
         $nearby = $this->dentroDoLimite($ride, $nearby);
+        $nearby = $this->quemPodeReceber($ride, $nearby);
         usort($nearby, fn (array $a, array $b) => $a['distance_km'] <=> $b['distance_km']);
 
         // Pega do mais perto para o mais longe, ampliando o raio de 1 em 1 km, até completar $limit motoristas.
@@ -209,6 +210,31 @@ class MatchDriverJob implements ShouldQueue
                 $lat === null ? null : (float) $lat,
                 $lng === null ? null : (float) $lng,
             );
+        }));
+    }
+
+    /**
+     * Corrida paga na maquininha só chama quem marcou que tem maquininha. Quem não tem crédito para cobrir a comissão
+     * (carteira abaixo do limite) não recebe a chamada: ele vê o aviso para recarregar ao abrir o app.
+     */
+    private function quemPodeReceber(Ride $ride, array $nearby): array
+    {
+        $exigeMaquininha = $ride->pay_preference === 'direct_card_machine';
+        $carteira = app(\App\Domains\Payments\Services\DriverWalletService::class);
+
+        return array_values(array_filter($nearby, function (array $c) use ($ride, $exigeMaquininha, $carteira): bool {
+            $driver = $c['driver'];
+            if (! ($driver instanceof \App\Models\Driver)) {
+                return true; // dublê de teste
+            }
+            if ($exigeMaquininha && ! $driver->has_card_machine) {
+                return false;
+            }
+            if ($ride->pay_preference === 'direct_pix' && blank($driver->payout_pix_key)) {
+                return false; // Pix direto precisa da chave do motorista para gerar o QR
+            }
+
+            return $carteira->canOperate($carteira->ensureWallet($driver));
         }));
     }
 
