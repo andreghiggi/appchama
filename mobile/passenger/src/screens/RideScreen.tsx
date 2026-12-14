@@ -239,7 +239,7 @@ export default function RideScreen({ ride: initial, onFinish, onCompleted, onAwa
           </View>
         ) : null}
 
-        {['accepted', 'driver_arrived', 'in_progress', 'awaiting_payment'].includes(ride.status) ? <AcoesCorrida rideId={ride.id} papel="passenger" /> : null}
+        {['accepted', 'driver_arrived', 'in_progress', 'awaiting_payment'].includes(ride.status) ? <AcoesCorrida rideId={ride.id} papel="passenger" telefone={ride.driver?.user?.phone} /> : null}
 
         {ride.status === 'in_progress' ? <AdicionaisPassageiro rideId={ride.id} ativo /> : null}
 
