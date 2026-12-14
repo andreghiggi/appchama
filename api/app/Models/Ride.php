@@ -42,6 +42,7 @@ class Ride extends Model
         'pay_preference',
         'direct_method',
         'cash_change_for',
+        'share_token',
         'paid_at',
         'platform_fee_amount',
         'driver_net_amount',

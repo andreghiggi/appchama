@@ -11,6 +11,8 @@ export type User = {
   home_postal_code?: string | null;
   home_city?: string | null;
   home_state?: string | null;
+  emergency_name?: string | null;
+  emergency_phone?: string | null;
   home_lat?: ApiNumber | null;
   home_lng?: ApiNumber | null;
   driver?: DriverProfile;
@@ -205,6 +207,10 @@ export type SupportTicket = {
   created_at?: string | null;
   messages?: SupportMessage[];
 };
+
+export type RideMessage = { id: string; body: string; mine: boolean; created_at: string };
+
+export type SavedAddress = { id: string; label: string; address: string; lat: number | string; lng: number | string };
 
 export type GeocodeResult = {
   latitude: number;

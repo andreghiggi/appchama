@@ -22,6 +22,7 @@ import {
   type GeocodeResult,
 } from '../../../shared/geocode';
 import { formatBrl } from '../../../shared/fare';
+import type { SavedAddress } from '../../../shared/types';
 import { distanciaMetros } from '../../../shared/geo';
 import { requestCurrentLocation, startLocationWatch } from '../../../shared/location';
 import { regiaoPadrao } from '../../../shared/mapaPadrao';
@@ -103,6 +104,21 @@ export default function HomeScreen({ onRideActive }: Props) {
   const [originEditing, setOriginEditing] = useState(false);
   const [originText, setOriginText] = useState('');
   const [pickupReference, setPickupReference] = useState('');
+  const [atalhos, setAtalhos] = useState<SavedAddress[]>([]);
+  useEffect(() => {
+    api.listSavedAddresses().then(setAtalhos).catch(() => undefined);
+  }, []);
+  const salvarAtalho = async (rotulo: 'Casa' | 'Trabalho') => {
+    if (!destinationPoint) return;
+    try {
+      const antigo = atalhos.find((a) => a.label === rotulo);
+      if (antigo) await api.deleteSavedAddress(antigo.id);
+      await api.saveAddress(rotulo, destinationPoint.label, destinationPoint.latitude, destinationPoint.longitude);
+      setAtalhos(await api.listSavedAddresses());
+    } catch (e) {
+      Alert.alert('Atalho', e instanceof Error ? e.message : 'Não foi possível salvar.');
+    }
+  };
   const [payPref, setPayPref] = useState<'app' | 'direct_pix' | 'direct_cash' | 'direct_card_machine'>('app');
   const [cashChange, setCashChange] = useState('');
   const [originSuggestions, setOriginSuggestions] = useState<GeocodeResult[]>([]);
@@ -722,6 +738,25 @@ export default function HomeScreen({ onRideActive }: Props) {
           maxLength={120}
           returnKeyType="done"
         />
+        {!destinationPoint && atalhos.length > 0 ? (
+          <View style={styles.payRow}>
+            {atalhos.slice(0, 4).map((a) => (
+              <Pressable key={a.id} style={styles.payChip} onPress={() => void selectDestination({ latitude: Number(a.lat), longitude: Number(a.lng), label: a.address })}>
+                <Text style={styles.payChipText}>{a.label === 'Casa' ? '🏠 ' : a.label === 'Trabalho' ? '💼 ' : '📌 '}{a.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+        {destinationPoint ? (
+          <View style={styles.payRow}>
+            <Text style={styles.payChipText}>Salvar destino como:</Text>
+            {(['Casa', 'Trabalho'] as const).map((r) => (
+              <Pressable key={r} style={styles.payChip} onPress={() => void salvarAtalho(r)}>
+                <Text style={styles.payChipText}>{r === 'Casa' ? '🏠 Casa' : '💼 Trabalho'}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
         <View style={styles.payRow}>
           {PAY_OPCOES.map((o) => (
             <Pressable key={o.id} onPress={() => setPayPref(o.id)} style={[styles.payChip, payPref === o.id && styles.payChipOn]}>

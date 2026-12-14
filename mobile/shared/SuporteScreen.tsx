@@ -18,6 +18,7 @@ import {
 import { api } from './api';
 import { useBrand, whatsappUrl } from './brand';
 import { ExcluirConta } from './ExcluirConta';
+import ContatoEmergencia from './ContatoEmergencia';
 import { rideStatusLabel } from './labels';
 import { theme } from './theme';
 import type { Ride, SupportTicket } from './types';
@@ -144,7 +145,7 @@ function Lista({ papel, onNovo, onAbrir, onContaExcluida }: { papel: 'passenger'
       data={chamados}
       keyExtractor={(c) => c.id}
       refreshControl={<RefreshControl refreshing={atualizando} onRefresh={() => void carregar(true)} />}
-      ListFooterComponent={<ExcluirConta onExcluida={onContaExcluida} />}
+      ListFooterComponent={<View>{papel === 'passenger' ? <ContatoEmergencia /> : null}<ExcluirConta onExcluida={onContaExcluida} /></View>}
       ListHeaderComponent={
         <View>
           {papel === 'driver' ? <Text style={styles.title}>Ajuda e suporte</Text> : null}

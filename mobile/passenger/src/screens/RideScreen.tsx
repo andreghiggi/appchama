@@ -15,6 +15,7 @@ import { mensagemPassageiro } from '../../../shared/navegacao';
 import { AppMap, AppMarker, AppRoute } from '../../../shared/SimpleMap';
 import { theme } from '../../../shared/theme';
 import { AdicionaisPassageiro } from '../../../shared/AdicionaisCorrida';
+import AcoesCorrida from '../../../shared/AcoesCorrida';
 import type { Ride } from '../../../shared/types';
 
 type Props = {
@@ -193,6 +194,8 @@ export default function RideScreen({ ride: initial, onFinish, onCompleted, onAwa
         <View style={styles.handle} />
         {/* rola quando não couber (tela pequena ou letra grande), sem engolir o mapa */}
         <ScrollView style={styles.sheetRolagem} contentContainerStyle={styles.sheetConteudo}>
+
+        {['accepted', 'driver_arrived', 'in_progress', 'awaiting_payment'].includes(ride.status) ? <AcoesCorrida rideId={ride.id} papel="passenger" /> : null}
 
         {ride.status === 'in_progress' ? <AdicionaisPassageiro rideId={ride.id} ativo /> : null}
 
