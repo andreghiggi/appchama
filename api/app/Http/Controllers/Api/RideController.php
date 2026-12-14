@@ -51,6 +51,8 @@ class RideController extends Controller
             'origin_lng' => 'required|numeric',
             'origin_address' => 'nullable|string|max:255',
             'origin_reference' => 'nullable|string|max:120',
+            'pay_preference' => 'nullable|in:app,direct_pix,direct_cash,direct_card_machine',
+            'cash_change_for' => 'nullable|numeric|min:0|max:10000',
             'destination_lat' => 'required|numeric',
             'destination_lng' => 'required|numeric',
             'destination_address' => 'nullable|string|max:255',

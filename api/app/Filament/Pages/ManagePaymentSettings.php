@@ -55,6 +55,10 @@ class ManagePaymentSettings extends Page
             'asaas_environment' => $tenant->asaas_environment ?? 'sandbox',
             'asaas_webhook_token' => $tenant->asaas_webhook_token,
             'platform_commission_pct' => $this->normalizeCommission($tenant->platform_commission_pct),
+            'fee_primary_pct' => (float) ($tenant->fee_primary_pct ?? 7),
+            'withdraw_min_amount' => (float) ($tenant->withdraw_min_amount ?? 20),
+            'withdraw_free_per_week' => (int) ($tenant->withdraw_free_per_week ?? 1),
+            'withdraw_extra_fee' => (float) ($tenant->withdraw_extra_fee ?? 2),
             'payment_pix' => (bool) ($methods['pix'] ?? true),
             'payment_credit_card' => (bool) ($methods['credit_card'] ?? true),
             'payment_direct_driver' => (bool) ($methods['direct_driver'] ?? true),
@@ -101,6 +105,10 @@ class ManagePaymentSettings extends Page
                 'platform_commission_pct' => $isPlatform
                     ? $this->normalizeCommission($data['platform_commission_pct'] ?? $tenant->platform_commission_pct)
                     : $tenant->platform_commission_pct,
+                'fee_primary_pct' => $isPlatform ? max(0, min(100, (float) ($data['fee_primary_pct'] ?? $tenant->fee_primary_pct ?? 7))) : $tenant->fee_primary_pct,
+                'withdraw_min_amount' => $isPlatform ? max(1, (float) ($data['withdraw_min_amount'] ?? 20)) : $tenant->withdraw_min_amount,
+                'withdraw_free_per_week' => $isPlatform ? max(0, (int) ($data['withdraw_free_per_week'] ?? 1)) : $tenant->withdraw_free_per_week,
+                'withdraw_extra_fee' => $isPlatform ? max(0, (float) ($data['withdraw_extra_fee'] ?? 2)) : $tenant->withdraw_extra_fee,
                 'payment_methods_enabled' => $isPlatform
                     ? [
                         'pix' => (bool) $data['payment_pix'],
@@ -212,6 +220,42 @@ class ManagePaymentSettings extends Page
                         ->suffix('%')
                         ->helperText('Descontado automaticamente. O motorista vê sempre o valor líquido.'),
                 ]),
+            Section::make('Divisão da comissão e saques')
+                ->schema([
+                    TextInput::make('fee_primary_pct')
+                        ->label('Parte do Wanderley (% do valor da corrida)')
+                        ->disabled(fn (): bool => ! auth()->user()?->is_platform_admin)
+                        ->numeric()
+                        ->minValue(0)
+                        ->step(0.01)
+                        ->suffix('%')
+                        ->helperText('O restante da comissão fica com os sócios. Ex.: comissão 15% e parte do Wanderley 7% = sócios 8%.'),
+                    TextInput::make('withdraw_min_amount')
+                        ->label('Saque mínimo (R$)')
+                        ->disabled(fn (): bool => ! auth()->user()?->is_platform_admin)
+                        ->numeric()
+                        ->minValue(0)
+                        ->step(0.01)
+                        ->suffix('R$')
+                        ->helperText('Menor valor que o motorista pode sacar.'),
+                    TextInput::make('withdraw_free_per_week')
+                        ->label('Saques grátis por semana')
+                        ->disabled(fn (): bool => ! auth()->user()?->is_platform_admin)
+                        ->numeric()
+                        ->minValue(0)
+                        ->step(1)
+                        
+                        ->helperText('Do saque seguinte na mesma semana (segunda a domingo) desconta a taxa abaixo.'),
+                    TextInput::make('withdraw_extra_fee')
+                        ->label('Taxa do saque extra (R$)')
+                        ->disabled(fn (): bool => ! auth()->user()?->is_platform_admin)
+                        ->numeric()
+                        ->minValue(0)
+                        ->step(0.01)
+                        ->suffix('R$')
+                        ->helperText('Avisada ao motorista antes de confirmar.'),
+                ])
+                ->columns(2),
             Section::make('Formas de pagamento')
                 ->description('Ao salvar, consultamos o Asaas e ligamos Pix/cartão conforme a conta.')
                 ->schema([
@@ -281,6 +325,10 @@ class ManagePaymentSettings extends Page
             'asaas_environment' => $tenant->asaas_environment ?? 'sandbox',
             'asaas_webhook_token' => $tenant->asaas_webhook_token,
             'platform_commission_pct' => $this->normalizeCommission($tenant->platform_commission_pct),
+            'fee_primary_pct' => (float) ($tenant->fee_primary_pct ?? 7),
+            'withdraw_min_amount' => (float) ($tenant->withdraw_min_amount ?? 20),
+            'withdraw_free_per_week' => (int) ($tenant->withdraw_free_per_week ?? 1),
+            'withdraw_extra_fee' => (float) ($tenant->withdraw_extra_fee ?? 2),
             'payment_pix' => true,
             'payment_credit_card' => true,
             'payment_direct_driver' => true,
@@ -343,6 +391,10 @@ class ManagePaymentSettings extends Page
             'asaas_environment' => $tenant->asaas_environment ?? 'sandbox',
             'asaas_webhook_token' => $tenant->asaas_webhook_token,
             'platform_commission_pct' => $this->normalizeCommission($tenant->platform_commission_pct),
+            'fee_primary_pct' => (float) ($tenant->fee_primary_pct ?? 7),
+            'withdraw_min_amount' => (float) ($tenant->withdraw_min_amount ?? 20),
+            'withdraw_free_per_week' => (int) ($tenant->withdraw_free_per_week ?? 1),
+            'withdraw_extra_fee' => (float) ($tenant->withdraw_extra_fee ?? 2),
             'payment_pix' => (bool) ($methods['pix'] ?? true),
             'payment_credit_card' => (bool) ($methods['credit_card'] ?? true),
             'payment_direct_driver' => (bool) ($methods['direct_driver'] ?? true),

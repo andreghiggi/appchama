@@ -101,6 +101,14 @@ export default function OfferScreen({ ride, expiresIn, onAccepted, onDismiss }: 
   const kmTotal = (ateEmbarque ?? 0) + (viagem ?? 0);
   const porKm = viagem != null && kmTotal > 0.1 ? liquido / kmTotal : null;
 
+  const pref = ride.pay_preference;
+  const comissao = numero(ride.commission_amount);
+  const formaPagamento =
+    pref === 'direct_pix' ? `Pagamento: Pix direto ao motorista · valor ${formatBrl(bruto)}${comissao != null ? ` · taxa do app ${formatBrl(comissao)} (descontada do saldo)` : ''}`
+    : pref === 'direct_cash' ? `Pagamento: dinheiro ${formatBrl(bruto)}${ride.cash_change_for ? ` · troco para ${formatBrl(Number(ride.cash_change_for))}` : ''}${comissao != null ? ` · taxa do app ${formatBrl(comissao)} (descontada do saldo)` : ''}`
+    : pref === 'direct_card_machine' ? `Pagamento: maquininha ${formatBrl(bruto)}${comissao != null ? ` · taxa do app ${formatBrl(comissao)} (descontada do saldo)` : ''}`
+    : null;
+
   const embarque = { latitude: toNumber(ride.origin_lat, -29.2356), longitude: toNumber(ride.origin_lng, -51.8711) };
   const destino = {
     latitude: toNumber(ride.destination_lat, embarque.latitude),
@@ -137,6 +145,7 @@ export default function OfferScreen({ ride, expiresIn, onAccepted, onDismiss }: 
           <Text style={styles.rotulo}>Você recebe</Text>
           <Text style={styles.valor} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{formatBrl(liquido)}</Text>
           {porKm != null ? <Text style={styles.porKm}>{formatBrl(porKm)} por km</Text> : null}
+          {formaPagamento ? <Text style={styles.porKm}>{formaPagamento}</Text> : null}
 
           <View style={styles.divisor} />
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -14,7 +14,7 @@ import {
 import { api } from '../../../shared/api';
 import { formatBrl } from '../../../shared/fare';
 import { theme } from '../../../shared/theme';
-import type { Ride, RidePaymentInfo } from '../../../shared/types';
+import type { DirectMethod, Ride, RidePaymentInfo } from '../../../shared/types';
 import PaymentProfileForm from '../components/PaymentProfileForm';
 import { useAuth } from '../context/AuthContext';
 import { AdicionaisPassageiro } from '../../../shared/AdicionaisCorrida';
@@ -22,6 +22,12 @@ import { AdicionaisPassageiro } from '../../../shared/AdicionaisCorrida';
 type Props = {
   ride: Ride;
   onPaid: (ride: Ride) => void;
+};
+
+const DIRETO_ROTULO: Record<DirectMethod, string> = {
+  pix: 'Pix direto ao motorista (QR no celular dele)',
+  cash: 'Dinheiro',
+  card_machine: 'Cartão na maquininha do motorista',
 };
 
 export default function PaymentScreen({ ride: initial, onPaid }: Props) {
@@ -49,6 +55,17 @@ export default function PaymentScreen({ ride: initial, onPaid }: Props) {
       setError(e instanceof Error ? e.message : 'Erro ao carregar pagamento');
     }
   };
+
+  // Quem escolheu pagar direto ao pedir a corrida já cai na forma escolhida; ainda dá para trocar na tela.
+  const preEscolhido = useRef(false);
+  useEffect(() => {
+    if (preEscolhido.current || !info || info.payment_method || info.payment_status !== 'pending') return;
+    const pref = ride.pay_preference;
+    if (pref === 'direct_pix' || pref === 'direct_cash' || pref === 'direct_card_machine') {
+      preEscolhido.current = true;
+      void pagarAoMotorista(pref === 'direct_pix' ? 'pix' : pref === 'direct_cash' ? 'cash' : 'card_machine', Number(ride.cash_change_for ?? 0) || undefined);
+    }
+  }, [info?.payment_method, info?.payment_status]);
 
   useEffect(() => {
     loadPayment();
@@ -85,11 +102,11 @@ export default function PaymentScreen({ ride: initial, onPaid }: Props) {
     }
   };
 
-  const pagarAoMotorista = async () => {
+  const pagarAoMotorista = async (forma: DirectMethod, trocoPara?: number) => {
     setEscolhendoDireto(true);
     setError(null);
     try {
-      const r = await api.choosePaymentMethod(ride.id, 'direct_driver');
+      const r = await api.choosePaymentMethod(ride.id, 'direct_driver', forma, trocoPara);
       setInfo(r);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Não foi possível escolher esta forma de pagamento');
@@ -185,9 +202,15 @@ export default function PaymentScreen({ ride: initial, onPaid }: Props) {
 
       <View style={styles.methods}>
         {methods.direct_driver && !aguardandoMotorista ? (
-          <Pressable style={styles.methodBtn} onPress={pagarAoMotorista} disabled={escolhendoDireto || paying}>
-            <Text style={styles.methodBtnText}>Pagar ao motorista (dinheiro ou Pix pessoal)</Text>
-          </Pressable>
+          <>
+            <Text style={styles.methodGroup}>Pagar ao motorista</Text>
+            {(['pix', 'cash', 'card_machine'] as DirectMethod[]).map((forma) => (
+              <Pressable key={forma} style={styles.methodBtn} onPress={() => pagarAoMotorista(forma)} disabled={escolhendoDireto || paying}>
+                <Text style={styles.methodBtnText}>{DIRETO_ROTULO[forma]}</Text>
+              </Pressable>
+            ))}
+            <Text style={styles.methodGroup}>Pagar pelo app</Text>
+          </>
         ) : null}
         {!aguardandoMotorista && methods.pix ? (
           <Pressable
@@ -287,6 +310,7 @@ const styles = StyleSheet.create({
     padding: 16,
     alignItems: 'center',
   },
+  methodGroup: { fontWeight: '700', color: theme.ink, marginTop: 6, fontSize: 13 },
   methodBtnText: { fontWeight: '700', color: theme.ink, fontSize: 16, textAlign: 'center' },
   methodBtnDisabled: { opacity: 0.5 },
   pixBox: { marginTop: 24, alignItems: 'center' },

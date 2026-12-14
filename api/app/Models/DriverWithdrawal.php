@@ -15,6 +15,7 @@ class DriverWithdrawal extends Model
         'tenant_id',
         'driver_id',
         'amount',
+        'fee',
         'status',
         'pix_key',
         'pix_key_type',

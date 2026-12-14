@@ -52,6 +52,13 @@ type RideEstimate = {
   routePoints: Array<{ latitude: number; longitude: number }>;
 };
 
+const PAY_OPCOES: { id: 'app' | 'direct_pix' | 'direct_cash' | 'direct_card_machine'; rotulo: string }[] = [
+  { id: 'app', rotulo: 'Pagar no app' },
+  { id: 'direct_pix', rotulo: 'Pix ao motorista' },
+  { id: 'direct_cash', rotulo: 'Dinheiro' },
+  { id: 'direct_card_machine', rotulo: 'Maquininha' },
+];
+
 export default function HomeScreen({ onRideActive }: Props) {
   const { user } = useAuth();
   const { height: alturaTela } = useWindowDimensions();
@@ -96,6 +103,8 @@ export default function HomeScreen({ onRideActive }: Props) {
   const [originEditing, setOriginEditing] = useState(false);
   const [originText, setOriginText] = useState('');
   const [pickupReference, setPickupReference] = useState('');
+  const [payPref, setPayPref] = useState<'app' | 'direct_pix' | 'direct_cash' | 'direct_card_machine'>('app');
+  const [cashChange, setCashChange] = useState('');
   const [originSuggestions, setOriginSuggestions] = useState<GeocodeResult[]>([]);
   const originTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // O teclado devolve o texto digitado ao fechar; sem isso ele apagava o endereco recem escolhido.
@@ -606,6 +615,10 @@ export default function HomeScreen({ onRideActive }: Props) {
         origin_lng: activePickup.longitude,
         origin_address: originAddress,
         ...(pickupReference.trim() ? { origin_reference: pickupReference.trim().slice(0, 120) } : {}),
+        pay_preference: payPref,
+        ...(payPref === 'direct_cash' && Number(cashChange.replace(',', '.')) > 0
+          ? { cash_change_for: Number(cashChange.replace(',', '.')) }
+          : {}),
         destination_lat: destinationPoint.latitude,
         destination_lng: destinationPoint.longitude,
         destination_address: destinationPoint.label,
@@ -709,6 +722,24 @@ export default function HomeScreen({ onRideActive }: Props) {
           maxLength={120}
           returnKeyType="done"
         />
+        <View style={styles.payRow}>
+          {PAY_OPCOES.map((o) => (
+            <Pressable key={o.id} onPress={() => setPayPref(o.id)} style={[styles.payChip, payPref === o.id && styles.payChipOn]}>
+              <Text style={[styles.payChipText, payPref === o.id && styles.payChipTextOn]}>{o.rotulo}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {payPref === 'direct_cash' ? (
+          <TextInput
+            style={styles.referenceInput}
+            value={cashChange}
+            onChangeText={setCashChange}
+            placeholder="Troco para quanto? (opcional, ex.: 100)"
+            placeholderTextColor="#8A93A0"
+            keyboardType="numeric"
+            maxLength={7}
+          />
+        ) : null}
 
         {stops.map((p, i) => (
           <View key={`${p.latitude},${p.longitude},${i}`} style={styles.routeRow}>
@@ -936,6 +967,11 @@ const styles = StyleSheet.create({
     paddingRight: 4,
   },
   routeFake: { flex: 1, paddingHorizontal: 12, paddingVertical: 14 },
+  payRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
+  payChip: { borderWidth: 1, borderColor: theme.line, borderRadius: 16, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: theme.paper },
+  payChipOn: { backgroundColor: theme.amber, borderColor: theme.amber },
+  payChipText: { fontSize: 12, color: theme.ink },
+  payChipTextOn: { fontWeight: '700' },
   referenceInput: {
     marginTop: 8,
     marginBottom: 4,

@@ -65,6 +65,8 @@ Route::prefix('v1')->middleware(['tenant'])->group(function () {
         Route::post('/rides/{ride}/payment/cancel', [RidePaymentController::class, 'cancel']);
         Route::post('/rides/{ride}/payment-method', [RidePaymentController::class, 'chooseMethod']);
         Route::post('/rides/{ride}/confirm-direct-payment', [RidePaymentController::class, 'confirmDirect']);
+        Route::get('/rides/{ride}/direct-pix', [RidePaymentController::class, 'directPix']);
+        Route::get('/drivers/withdrawals/quote', [DriverWalletController::class, 'withdrawalQuote']);
 
         Route::post('/devices', [\App\Http\Controllers\Api\DeviceTokenController::class, 'store']);
         Route::delete('/devices', [\App\Http\Controllers\Api\DeviceTokenController::class, 'destroy']);
