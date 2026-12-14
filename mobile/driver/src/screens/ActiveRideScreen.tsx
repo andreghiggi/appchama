@@ -183,7 +183,11 @@ export default function ActiveRideScreen({ rideId, onDone, nextRide }: Props) {
   const nextAction = async () => {
     setLoading(true);
     try {
-      if (ride?.status === 'accepted') {
+      if (ride?.status === 'accepted' && ride.prepaid && ride.payment_status !== 'paid') {
+        Alert.alert('Aguarde o pagamento', 'Corrida longa: o passageiro paga antes. Avisamos quando cair.');
+      } else if (ride?.status === 'accepted' && ride.prepaid && !ride.en_route_at) {
+        setRide(await api.enRoute(rideId));
+      } else if (ride?.status === 'accepted') {
         setRide(await api.arriveRide(rideId));
       } else if (ride?.status === 'driver_arrived') {
         // Ao iniciar, o servidor ja devolve o segundo trajeto (ate o destino) e o tempo estimado.
@@ -241,8 +245,15 @@ export default function ActiveRideScreen({ rideId, onDone, nextRide }: Props) {
       ? { latitude: destLat, longitude: destLng, label: 'Destino' }
       : { latitude: lat, longitude: lng, label: 'Embarque' };
 
+  const aguardaPagar = Boolean(ride.prepaid) && ride.payment_status !== 'paid' && ['accepted', 'driver_arrived', 'in_progress'].includes(ride.status);
+  const precisaSair = Boolean(ride.prepaid) && ride.status === 'accepted' && !ride.en_route_at && !aguardaPagar;
+
   const label =
-    ride.status === 'accepted'
+    aguardaPagar
+      ? 'Aguardando o passageiro pagar'
+      : precisaSair
+        ? 'Estou a caminho'
+        : ride.status === 'accepted'
       ? 'Cheguei no embarque'
       : ride.status === 'driver_arrived'
         ? 'Iniciar corrida'
@@ -370,7 +381,7 @@ export default function ActiveRideScreen({ rideId, onDone, nextRide }: Props) {
         )}
 
         {['accepted', 'driver_arrived', 'in_progress'].includes(ride.status) && (
-          <Pressable style={styles.button} onPress={nextAction} disabled={loading}>
+          <Pressable style={[styles.button, aguardaPagar && { opacity: 0.5 }]} onPress={nextAction} disabled={loading || aguardaPagar}>
             {loading ? <ActivityIndicator color={theme.ink} /> : <Text style={styles.buttonText}>{label}</Text>}
           </Pressable>
         )}

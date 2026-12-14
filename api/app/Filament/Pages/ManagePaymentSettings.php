@@ -59,6 +59,8 @@ class ManagePaymentSettings extends Page
             'withdraw_min_amount' => (float) ($tenant->withdraw_min_amount ?? 20),
             'withdraw_free_per_week' => (int) ($tenant->withdraw_free_per_week ?? 1),
             'withdraw_extra_fee' => (float) ($tenant->withdraw_extra_fee ?? 2),
+            'prepay_km' => (int) ($tenant->prepay_km ?? 100),
+            'prepay_cancel_fee' => (float) ($tenant->prepay_cancel_fee ?? 10),
             'payment_pix' => (bool) ($methods['pix'] ?? true),
             'payment_credit_card' => (bool) ($methods['credit_card'] ?? true),
             'payment_direct_driver' => (bool) ($methods['direct_driver'] ?? true),
@@ -109,6 +111,8 @@ class ManagePaymentSettings extends Page
                 'withdraw_min_amount' => $isPlatform ? max(1, (float) ($data['withdraw_min_amount'] ?? 20)) : $tenant->withdraw_min_amount,
                 'withdraw_free_per_week' => $isPlatform ? max(0, (int) ($data['withdraw_free_per_week'] ?? 1)) : $tenant->withdraw_free_per_week,
                 'withdraw_extra_fee' => $isPlatform ? max(0, (float) ($data['withdraw_extra_fee'] ?? 2)) : $tenant->withdraw_extra_fee,
+                'prepay_km' => $isPlatform ? max(0, (int) ($data['prepay_km'] ?? 100)) : $tenant->prepay_km,
+                'prepay_cancel_fee' => $isPlatform ? max(0, (float) ($data['prepay_cancel_fee'] ?? 10)) : $tenant->prepay_cancel_fee,
                 'payment_methods_enabled' => $isPlatform
                     ? [
                         'pix' => (bool) $data['payment_pix'],
@@ -246,6 +250,22 @@ class ManagePaymentSettings extends Page
                         ->step(1)
                         
                         ->helperText('Do saque seguinte na mesma semana (segunda a domingo) desconta a taxa abaixo.'),
+                    TextInput::make('prepay_km')
+                        ->label('Pagamento antecipado acima de (km)')
+                        ->disabled(fn (): bool => ! auth()->user()?->is_platform_admin)
+                        ->numeric()
+                        ->minValue(0)
+                        ->step(1)
+                        ->suffix('km')
+                        ->helperText('Corrida mais longa que isso só começa depois de paga no aplicativo (Pix ou cartão). 0 desliga.'),
+                    TextInput::make('prepay_cancel_fee')
+                        ->label('Taxa se o passageiro cancelar com o motorista a caminho (R$)')
+                        ->disabled(fn (): bool => ! auth()->user()?->is_platform_admin)
+                        ->numeric()
+                        ->minValue(0)
+                        ->step(0.01)
+                        ->suffix('R$')
+                        ->helperText('Só vale para corrida paga antes. Avisada ao passageiro antes do pagamento. Cancelando antes de o motorista sair, devolve tudo.'),
                     TextInput::make('withdraw_extra_fee')
                         ->label('Taxa do saque extra (R$)')
                         ->disabled(fn (): bool => ! auth()->user()?->is_platform_admin)
@@ -329,6 +349,8 @@ class ManagePaymentSettings extends Page
             'withdraw_min_amount' => (float) ($tenant->withdraw_min_amount ?? 20),
             'withdraw_free_per_week' => (int) ($tenant->withdraw_free_per_week ?? 1),
             'withdraw_extra_fee' => (float) ($tenant->withdraw_extra_fee ?? 2),
+            'prepay_km' => (int) ($tenant->prepay_km ?? 100),
+            'prepay_cancel_fee' => (float) ($tenant->prepay_cancel_fee ?? 10),
             'payment_pix' => true,
             'payment_credit_card' => true,
             'payment_direct_driver' => true,
@@ -395,6 +417,8 @@ class ManagePaymentSettings extends Page
             'withdraw_min_amount' => (float) ($tenant->withdraw_min_amount ?? 20),
             'withdraw_free_per_week' => (int) ($tenant->withdraw_free_per_week ?? 1),
             'withdraw_extra_fee' => (float) ($tenant->withdraw_extra_fee ?? 2),
+            'prepay_km' => (int) ($tenant->prepay_km ?? 100),
+            'prepay_cancel_fee' => (float) ($tenant->prepay_cancel_fee ?? 10),
             'payment_pix' => (bool) ($methods['pix'] ?? true),
             'payment_credit_card' => (bool) ($methods['credit_card'] ?? true),
             'payment_direct_driver' => (bool) ($methods['direct_driver'] ?? true),

@@ -288,6 +288,9 @@ export const api = {
       stops_count?: number;
       stop_fee?: number;
       stops_fee?: number;
+      prepaid?: boolean;
+      prepay_km?: number;
+      prepay_cancel_fee?: number;
       polyline: string | null;
       coordinates: Array<{ latitude: number; longitude: number }>;
     }>('/rides/estimate?' + new URLSearchParams({
@@ -318,6 +321,7 @@ export const api = {
 
   acceptRide: (id: string) => request<Ride>(`/rides/${id}/accept`, { method: 'POST' }),
   declineRide: (id: string) => request(`/rides/${id}/decline`, { method: 'POST' }),
+  enRoute: (id: string) => request<Ride>(`/rides/${id}/en-route`, { method: 'POST' }),
   arriveRide: (id: string) => request<Ride>(`/rides/${id}/arrive`, { method: 'POST' }),
   startRide: (id: string) => request<Ride>(`/rides/${id}/start`, { method: 'POST' }),
   completeRide: (id: string) => request<Ride>(`/rides/${id}/complete`, { method: 'POST' }),

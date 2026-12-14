@@ -53,6 +53,12 @@ class RideService
             'left_at' => null,
         ], $data['stops'] ?? [], array_keys($data['stops'] ?? []));
 
+        $tenant = $passenger->tenant;
+        $prepago = $tenant && app(\App\Domains\Payments\Services\PrepaidRideService::class)->exige($tenant, (float) ($estimate['distance_km'] ?? 0));
+        if ($prepago) {
+            $data['pay_preference'] = 'app'; // corrida longa: sempre paga antes, pelo aplicativo
+        }
+
         $agendada = null;
         if (! empty($data['scheduled_for'])) {
             $agendada = \Illuminate\Support\Carbon::parse($data['scheduled_for']);
@@ -66,6 +72,7 @@ class RideService
             'passenger_id' => $passenger->id,
             'status' => $agendada ? 'scheduled' : 'searching',
             'scheduled_for' => $agendada,
+            'prepaid' => $prepago,
             'origin_lat' => $data['origin_lat'],
             'origin_lng' => $data['origin_lng'],
             'origin_address' => $data['origin_address'] ?? null,
@@ -140,7 +147,9 @@ class RideService
 
         $offeredRide = $this->offerService->getPending($driver->id);
         $tenant = $ride->tenant ?? $ride->load('tenant')->tenant;
-        $this->walletService->assertCanAcceptRide($driver->driver, (float) $ride->estimated_fare, (float) ($tenant->platform_commission_pct ?? 15));
+        if (! $ride->prepaid) { // corrida longa e paga antes: a taxa sai do proprio pagamento, nao exige credito
+            $this->walletService->assertCanAcceptRide($driver->driver, (float) $ride->estimated_fare, (float) ($tenant->platform_commission_pct ?? 15));
+        }
         abort_unless($offeredRide && $offeredRide->id === $ride->id, 422, $this->motivoOfertaIndisponivel($ride, $driver));
 
         // Motorista que já está numa corrida só aceita a próxima se tiver feito 20% do trajeto e não tiver outra na fila.
@@ -194,9 +203,30 @@ class RideService
         }
     }
 
+    /** Corrida longa: o motorista so sai depois que o passageiro pagou; "Estou a caminho" marca a saida. */
+    public function enRoute(Ride $ride, User $driver): Ride
+    {
+        $this->assertDriver($ride, $driver);
+        abort_unless($ride->status === 'accepted', 422, 'Esta corrida não está aguardando você sair.');
+        $this->exigirPagamentoAntecipado($ride);
+        if ($ride->en_route_at === null) {
+            $ride->update(['en_route_at' => now()]);
+            app(\App\Domains\Notifications\Services\PushService::class)->toUser($ride->passenger_id, 'Motorista a caminho', 'O motorista saiu para buscar você.', ['tipo' => 'corrida', 'ride_id' => $ride->id, 'status' => 'accepted']);
+        }
+
+        return $ride->fresh(self::RIDE_RELATIONS);
+    }
+
+    private function exigirPagamentoAntecipado(Ride $ride): void
+    {
+        $ride->refresh();
+        abort_if($ride->aguardaPagamentoAntecipado(), 422, 'Aguarde o passageiro pagar a corrida (pagamento antecipado). Você será avisado.');
+    }
+
     public function arrive(Ride $ride, User $driver): Ride
     {
         $this->assertDriver($ride, $driver);
+        $this->exigirPagamentoAntecipado($ride);
         $this->exigirCorridaAnteriorTerminada($ride);
         $this->transition($ride, 'driver_arrived');
 
@@ -206,6 +236,7 @@ class RideService
     public function start(Ride $ride, User $driver): Ride
     {
         $this->assertDriver($ride, $driver);
+        $this->exigirPagamentoAntecipado($ride);
         $this->exigirCorridaAnteriorTerminada($ride);
         $this->transition($ride, 'in_progress', ['started_at' => now()]);
 
@@ -246,8 +277,12 @@ class RideService
             'platform_fee_amount' => $split['platform_fee'],
             'driver_net_amount' => $split['net'],
             'distance_km' => $final['distance_km'],
-            'payment_status' => 'pending',
+            'payment_status' => $ride->prepaid && $ride->payment_status === 'paid' ? 'paid' : 'pending',
         ]);
+
+        if ($ride->prepaid && $ride->fresh()->payment_status === 'paid') {
+            app(\App\Domains\Payments\Services\RidePaymentService::class)->settlePrepaid($ride);
+        }
 
         // continua "ocupado" se já houver outra corrida na fila (encadeada)
         app(RideChainService::class)->releaseIfFree($driver->id, $this->driverLocation);
@@ -283,6 +318,12 @@ class RideService
             app(RideChainService::class)->releaseIfFree($ride->driver_id, $this->driverLocation);
         }
 
+        // Corrida longa ja paga: devolve tudo, ou tudo menos a taxa se o motorista ja tinha saido
+        if ($ride->prepaid && ! $user->isDriver()) {
+            $prepago = app(\App\Domains\Payments\Services\PrepaidRideService::class);
+            $prepago->devolver($ride, $prepago->taxaDevida($ride, $ride->tenant ?? \App\Models\Tenant::query()->findOrFail($ride->tenant_id)));
+        }
+
         return $ride->fresh(self::RIDE_RELATIONS);
     }
 
@@ -297,6 +338,7 @@ class RideService
                 'status' => 'searching',
                 'driver_id' => null,
                 'accepted_at' => null,
+                'en_route_at' => null, // o proximo motorista precisa sair de novo
                 'canceled_reason' => $reason ? 'Motorista anterior cancelou: '.$reason : 'Motorista anterior cancelou',
                 'requested_at' => now(), // reinicia a janela de busca e a recuperação do app do passageiro
             ]);

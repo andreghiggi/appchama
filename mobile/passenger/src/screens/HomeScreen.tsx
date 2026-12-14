@@ -136,6 +136,7 @@ export default function HomeScreen({ onRideActive }: Props) {
       Alert.alert('Atalho', e instanceof Error ? e.message : 'Não foi possível salvar.');
     }
   };
+  const [prepago, setPrepago] = useState<{ km: number; fee: number } | null>(null);
   const [needs, setNeeds] = useState<string[]>([]);
   const [outraPessoa, setOutraPessoa] = useState(false);
   const [riderName, setRiderName] = useState('');
@@ -557,8 +558,11 @@ export default function HomeScreen({ onRideActive }: Props) {
             : buildRoutePoints(origin, destinationPoint),
         });
         setEstimateError(null);
+        setPrepago(estimate.prepaid ? { km: estimate.prepay_km ?? 100, fee: estimate.prepay_cancel_fee ?? 0 } : null);
+        if (estimate.prepaid) setPayPref('app');
       } catch (e: unknown) {
         if (!cancelled) {
+          setPrepago(null);
           setFareEstimate(null);
           setEstimateError(e instanceof Error ? e.message : 'Não foi possível estimar a corrida.');
         }
@@ -811,6 +815,15 @@ export default function HomeScreen({ onRideActive }: Props) {
             <TextInput style={styles.referenceInput} value={riderPhone} onChangeText={setRiderPhone} placeholder="Telefone dela (opcional)" placeholderTextColor="#8A93A0" keyboardType="phone-pad" maxLength={16} />
           </View>
         ) : null}
+        {prepago ? (
+          <View style={{ backgroundColor: '#FFF8DB', borderRadius: 10, padding: 10, marginTop: 6 }}>
+            <Text style={{ fontWeight: '800', color: theme.ink, fontSize: 13 }}>Corrida longa: pagamento antecipado</Text>
+            <Text style={{ color: theme.ink, fontSize: 12, marginTop: 2 }}>
+              Acima de {prepago.km} km o pagamento é feito pelo app (Pix ou cartão) logo depois que o motorista aceitar, antes dele sair.
+              Se você cancelar antes de ele sair, devolvemos o valor inteiro. Cancelando com ele já a caminho, devolvemos menos {formatBrl(prepago.fee)}.
+            </Text>
+          </View>
+        ) : (
         <View style={styles.payRow}>
           {PAY_OPCOES.map((o) => (
             <Pressable key={o.id} onPress={() => setPayPref(o.id)} style={[styles.payChip, payPref === o.id && styles.payChipOn]}>
@@ -818,7 +831,8 @@ export default function HomeScreen({ onRideActive }: Props) {
             </Pressable>
           ))}
         </View>
-        {payPref === 'direct_cash' ? (
+        )}
+        {!prepago && payPref === 'direct_cash' ? (
           <TextInput
             style={styles.referenceInput}
             value={cashChange}

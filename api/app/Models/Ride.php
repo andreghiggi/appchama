@@ -37,6 +37,9 @@ class Ride extends Model
         'distance_km',
         'requested_at',
         'scheduled_for',
+        'prepaid',
+        'en_route_at',
+        'refunded_amount',
         'accepted_at',
         'started_at',
         'completed_at',
@@ -68,6 +71,9 @@ class Ride extends Model
             'distance_km' => 'decimal:2',
             'requested_at' => 'datetime',
             'scheduled_for' => 'datetime',
+            'prepaid' => 'boolean',
+            'en_route_at' => 'datetime',
+            'refunded_amount' => 'decimal:2',
             'accepted_at' => 'datetime',
             'started_at' => 'datetime',
             'completed_at' => 'datetime',
@@ -117,6 +123,18 @@ class Ride extends Model
         return in_array($this->status, [
             'requested', 'searching', 'accepted', 'driver_arrived', 'in_progress', 'awaiting_payment',
         ], true);
+    }
+
+    /** Corrida longa ainda sem pagamento: o motorista nao pode sair. */
+    public function aguardaPagamentoAntecipado(): bool
+    {
+        return $this->prepaid && $this->payment_status !== 'paid' && in_array($this->status, ['accepted', 'driver_arrived', 'in_progress'], true);
+    }
+
+    /** Aceita cobranca agora: no fim da corrida, ou antes se for corrida longa. */
+    public function aceitaPagamento(): bool
+    {
+        return $this->status === 'awaiting_payment' || ($this->prepaid && in_array($this->status, ['accepted', 'driver_arrived', 'in_progress'], true));
     }
 
     public function isPaid(): bool

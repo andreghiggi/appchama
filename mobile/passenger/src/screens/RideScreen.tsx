@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -23,9 +24,10 @@ type Props = {
   onFinish: () => void;
   onCompleted: (ride: Ride) => void;
   onAwaitingPayment: (ride: Ride) => void;
+  onPay: (ride: Ride) => void;
 };
 
-export default function RideScreen({ ride: initial, onFinish, onCompleted, onAwaitingPayment }: Props) {
+export default function RideScreen({ ride: initial, onFinish, onCompleted, onAwaitingPayment, onPay }: Props) {
   const [ride, setRide] = useState(initial);
   const [loading, setLoading] = useState(false);
   const [seguindo, setSeguindo] = useState(true);
@@ -74,7 +76,34 @@ export default function RideScreen({ ride: initial, onFinish, onCompleted, onAwa
     };
   }, [initial.id]);
 
+  // corrida longa: o pagamento e antecipado, entao abre a tela de pagamento assim que o motorista aceita
+  const pagamentoAberto = useRef(false);
+  const precisaPagar = Boolean(ride.prepaid) && ride.payment_status !== 'paid' && ['accepted', 'driver_arrived'].includes(ride.status);
+  useEffect(() => {
+    if (precisaPagar && !pagamentoAberto.current) {
+      pagamentoAberto.current = true;
+      onPay(ride);
+    }
+  }, [precisaPagar]);
+
   const cancel = async () => {
+    const pago = Boolean(ride.prepaid) && ride.payment_status === 'paid';
+    if (pago) {
+      const aCaminho = Boolean(ride.en_route_at);
+      const ok = await new Promise<boolean>((resolve) =>
+        Alert.alert(
+          'Cancelar a corrida?',
+          aCaminho
+            ? 'O motorista já saiu para buscar você. Devolvemos o valor pago menos a taxa de cancelamento.'
+            : 'O motorista ainda não saiu. Devolvemos o valor inteiro que você pagou.',
+          [
+            { text: 'Manter', style: 'cancel', onPress: () => resolve(false) },
+            { text: 'Cancelar corrida', style: 'destructive', onPress: () => resolve(true) },
+          ],
+        ),
+      );
+      if (!ok) return;
+    }
     setLoading(true);
     try {
       await api.cancelRide(ride.id, 'Cancelado pelo passageiro');
@@ -194,6 +223,18 @@ export default function RideScreen({ ride: initial, onFinish, onCompleted, onAwa
         <View style={styles.handle} />
         {/* rola quando não couber (tela pequena ou letra grande), sem engolir o mapa */}
         <ScrollView style={styles.sheetRolagem} contentContainerStyle={styles.sheetConteudo}>
+
+        {ride.prepaid && ['accepted', 'driver_arrived'].includes(ride.status) ? (
+          <View style={{ backgroundColor: '#FFF8DB', borderRadius: 10, padding: 10, marginBottom: 8 }}>
+            {ride.payment_status === 'paid' ? (
+              <Text style={{ color: theme.ink, fontWeight: '700' }}>✓ Pago. {ride.en_route_at ? 'O motorista está a caminho.' : 'Aguardando o motorista sair.'}</Text>
+            ) : (
+              <Pressable onPress={() => onPay(ride)}>
+                <Text style={{ color: theme.ink, fontWeight: '800' }}>Pague agora para o motorista poder sair (toque aqui)</Text>
+              </Pressable>
+            )}
+          </View>
+        ) : null}
 
         {['accepted', 'driver_arrived', 'in_progress', 'awaiting_payment'].includes(ride.status) ? <AcoesCorrida rideId={ride.id} papel="passenger" /> : null}
 
