@@ -171,7 +171,7 @@ class RidePaymentService
     /**
      * @return array<string, mixed>
      */
-    public function choosePaymentMethod(Ride $ride, string $method): array
+    public function choosePaymentMethod(Ride $ride, string $method, ?string $directMethod = null, ?float $changeFor = null): array
     {
         abort_unless($ride->status === 'awaiting_payment', 422, 'Corrida não aguarda pagamento.');
         abort_unless($ride->payment_status === 'pending', 422, 'Pagamento já processado.');
@@ -182,7 +182,13 @@ class RidePaymentService
 
         // o que ficou pendente no Asaas (Pix/cartao nao pagos) deixa de valer: so o motorista confirma agora
         $ride->payments()->where('status', 'pending')->where('method', '!=', 'direct_driver')->update(['status' => 'cancelled']);
-        $ride->update(['payment_method' => 'direct_driver']);
+        abort_unless($directMethod === null || in_array($directMethod, ['pix', 'cash', 'card_machine'], true), 422, 'Forma de pagamento direto inválida.');
+        $forma = $directMethod ?? $ride->direct_method;
+        $ride->update([
+            'payment_method' => 'direct_driver',
+            'direct_method' => $forma,
+            'cash_change_for' => $forma === 'cash' && $changeFor && $changeFor > (float) $ride->final_fare ? round($changeFor, 2) : null,
+        ]);
 
         return $this->paymentStatus($ride->fresh());
     }
@@ -207,8 +213,14 @@ class RidePaymentService
         return $result;
     }
 
-    public function confirmDirectPayment(Ride $ride): Ride
+    /** O motorista confirma que recebeu e diz como (se o passageiro mudou na hora, ele corrige). */
+    public function confirmDirectPayment(Ride $ride, ?string $directMethod = null): Ride
     {
+        abort_unless($directMethod === null || in_array($directMethod, ['pix', 'cash', 'card_machine'], true), 422, 'Forma de pagamento direto inválida.');
+        if ($directMethod !== null) {
+            $ride->update(['direct_method' => $directMethod]);
+        }
+
         abort_unless($ride->status === 'awaiting_payment', 422, 'Corrida não aguarda pagamento.');
         abort_unless($ride->payment_method === 'direct_driver', 422, 'Passageiro não escolheu pagamento direto.');
 
@@ -289,6 +301,7 @@ class RidePaymentService
 
             $addToBalance = in_array($method, ['pix', 'credit_card'], true);
             $freshRide = $ride->fresh(['passenger', 'driver.user', 'city']);
+            app(FeeSplitService::class)->record($freshRide, $method);
             $this->walletService->creditFromRide($freshRide, $addToBalance);
             // Pix/cartao: os 15% ja ficaram retidos (so o liquido cai na carteira). Direto: o motorista ficou com o dinheiro, entao os 15% saem da carteira.
             if (! $addToBalance) {

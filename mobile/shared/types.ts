@@ -74,6 +74,11 @@ export type Ride = {
   distance_km?: ApiNumber;
   payment_status?: 'pending' | 'paid' | 'failed';
   payment_method?: 'pix' | 'credit_card' | 'direct_driver' | null;
+  pay_preference?: 'app' | 'direct_pix' | 'direct_cash' | 'direct_card_machine' | null;
+  direct_method?: DirectMethod | null;
+  cash_change_for?: ApiNumber | null;
+  commission_amount?: number | null;
+  commission_pct?: number | null;
   paid_at?: string | null;
   passenger?: User;
   driver?: {
@@ -206,3 +211,6 @@ export type GeocodeResult = {
   longitude: number;
   label: string;
 };
+
+/** Como foi/vai ser pago direto ao motorista. */
+export type DirectMethod = 'pix' | 'cash' | 'card_machine';

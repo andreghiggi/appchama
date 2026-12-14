@@ -60,10 +60,12 @@ class RidePaymentController extends Controller
 
         $data = $request->validate([
             'method' => 'required|in:direct_driver',
+            'direct_method' => 'nullable|in:pix,cash,card_machine',
+            'change_for' => 'nullable|numeric|min:0|max:10000',
         ]);
 
         return response()->json(
-            $this->payments->choosePaymentMethod($ride, $data['method']),
+            $this->payments->choosePaymentMethod($ride, $data['method'], $data['direct_method'] ?? null, isset($data['change_for']) ? (float) $data['change_for'] : null),
         );
     }
 
@@ -71,9 +73,31 @@ class RidePaymentController extends Controller
     {
         abort_unless($request->user()->id === $ride->driver_id, 403);
 
-        $updated = $this->payments->confirmDirectPayment($ride);
+        $data = $request->validate(['direct_method' => 'nullable|in:pix,cash,card_machine']);
+        $updated = $this->payments->confirmDirectPayment($ride, $data['direct_method'] ?? null);
 
         return response()->json($this->trackingService->mergeIntoRide($updated));
+    }
+
+    /** Pix direto: o motorista mostra o QR com o valor exato da corrida; o dinheiro cai na conta dele, sem passar pelo Asaas. */
+    public function directPix(Ride $ride, Request $request): JsonResponse
+    {
+        abort_unless($request->user()->id === $ride->driver_id, 403);
+        abort_unless(in_array($ride->status, ['in_progress', 'awaiting_payment'], true), 422, 'A corrida ainda não terminou.');
+        $driver = $request->user()->driver;
+        abort_unless($driver?->payout_pix_key, 422, 'Cadastre sua chave Pix na carteira para receber por Pix direto.');
+
+        $valor = (float) ($ride->final_fare ?? $ride->estimated_fare ?? 0);
+        abort_unless($valor > 0, 422, 'Corrida sem valor.');
+        $payload = \App\Domains\Payments\Services\PixCopiaECola::payload(
+            (string) $driver->payout_pix_key, $valor, (string) $request->user()->name, (string) ($ride->city?->name ?? 'BRASIL'), 'VAIDE'.substr(str_replace('-', '', $ride->id), 0, 20),
+        );
+
+        return response()->json([
+            'amount' => round($valor, 2),
+            'copy_paste' => $payload,
+            'qr_matrix' => \App\Domains\Payments\Services\PixCopiaECola::matriz($payload),
+        ]);
     }
 
     public function cancel(Ride $ride, Request $request): JsonResponse

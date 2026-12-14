@@ -49,6 +49,8 @@ export default function WalletScreen({ onBack }: Props) {
     total_earnings: number;
     payout_pix_key?: string | null;
     payout_pix_key_type?: string | null;
+    has_card_machine?: boolean;
+    withdraw_quote?: { minimum: number; free_per_week: number; used_this_week: number; free_left: number; fee: number };
   } | null>(null);
   const [pixKey, setPixKey] = useState('');
   const [pixType, setPixType] = useState<(typeof PIX_TYPES)[number]>('EVP');
@@ -144,7 +146,7 @@ export default function WalletScreen({ onBack }: Props) {
 
   const withdraw = async () => {
     const value = parseFloat(amount.replace(',', '.'));
-    const minSaque = wallet?.withdraw_minimum ?? 50;
+    const minSaque = wallet?.withdraw_quote?.minimum ?? wallet?.withdraw_minimum ?? 20;
     if (!value || value <= 0) {
       Alert.alert('Valor inválido', 'Informe um valor para saque.');
       return;
@@ -160,6 +162,17 @@ export default function WalletScreen({ onBack }: Props) {
     if (!wallet?.payout_pix_key) {
       Alert.alert('Chave Pix', 'Cadastre sua chave Pix antes de pedir o saque.');
       return;
+    }
+
+    const taxa = wallet?.withdraw_quote?.fee ?? 0;
+    if (taxa > 0) {
+      const ok = await new Promise<boolean>((resolve) =>
+        Alert.alert('Saque com taxa', `Você já usou o saque grátis desta semana. Este saque tem taxa de ${formatBrl(taxa)}. Continuar?`, [
+          { text: 'Cancelar', style: 'cancel', onPress: () => resolve(false) },
+          { text: 'Sacar', onPress: () => resolve(true) },
+        ]),
+      );
+      if (!ok) return;
     }
 
     setSubmitting(true);
@@ -276,9 +289,28 @@ export default function WalletScreen({ onBack }: Props) {
         <Text style={styles.btnSecondaryText}>Salvar chave Pix</Text>
       </Pressable>
 
+      <Pressable
+        style={styles.btnSecondary}
+        onPress={async () => {
+          try {
+            await api.setCardMachine(pixKey.trim() || (wallet?.payout_pix_key ?? ''), pixType, !wallet?.has_card_machine);
+            await load();
+          } catch (e: unknown) {
+            Alert.alert('Erro', e instanceof Error ? e.message : 'Cadastre sua chave Pix primeiro.');
+          }
+        }}
+      >
+        <Text style={styles.btnSecondaryText}>{wallet?.has_card_machine ? '✓ Tenho maquininha (toque para desligar)' : 'Tenho maquininha de cartão (receber corridas na maquininha)'}</Text>
+      </Pressable>
+
       <Text style={styles.sectionTitle}>Solicitar saque</Text>
       <Text style={styles.hint}>
-        Saque mínimo: {formatBrl(wallet?.withdraw_minimum ?? 50)}. O valor vai para a chave Pix cadastrada acima.
+        Saque mínimo: {formatBrl(wallet?.withdraw_quote?.minimum ?? wallet?.withdraw_minimum ?? 20)}. O valor vai para a chave Pix cadastrada acima.
+        {wallet?.withdraw_quote
+          ? wallet.withdraw_quote.free_left > 0
+            ? ` Você tem ${wallet.withdraw_quote.free_left} saque grátis esta semana.`
+            : ` Saque grátis da semana já usado: o próximo custa ${formatBrl(wallet.withdraw_quote.fee)}.`
+          : ''}
       </Text>
       <TextInput
         style={styles.input}

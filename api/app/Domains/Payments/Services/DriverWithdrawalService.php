@@ -15,8 +15,34 @@ class DriverWithdrawalService
         private AsaasClient $asaasClient,
     ) {}
 
+    /**
+     * Regras de saque ajustaveis no painel (tenants): valor minimo e quantos saques gratis por semana (segunda a domingo);
+     * do saque seguinte na mesma semana desconta uma taxa, avisada antes de confirmar. Saque que falha nao conta.
+     *
+     * @return array{minimum: float, free_per_week: int, used_this_week: int, free_left: int, fee: float, fee_if_next: float}
+     */
+    public function quote(Driver $driver, Tenant $tenant): array
+    {
+        $livres = (int) ($tenant->withdraw_free_per_week ?? 1);
+        $inicio = now('America/Sao_Paulo')->startOfWeek()->utc();
+        $usados = DriverWithdrawal::query()
+            ->where('driver_id', $driver->user_id)
+            ->whereIn('status', ['processing', 'done'])
+            ->where('created_at', '>=', $inicio)
+            ->count();
+
+        return [
+            'minimum' => round((float) ($tenant->withdraw_min_amount ?? 20), 2),
+            'free_per_week' => $livres,
+            'used_this_week' => $usados,
+            'free_left' => max(0, $livres - $usados),
+            'fee' => $usados >= $livres ? round((float) ($tenant->withdraw_extra_fee ?? 2), 2) : 0.0,
+        ];
+    }
+
     public function request(Driver $driver, float $amount, Tenant $tenant): DriverWithdrawal
     {
+        $quote = $this->quote($driver, $tenant);
         abort_unless($driver->payout_pix_key && $driver->payout_pix_key_type, 422, 'Cadastre sua chave Pix para saque.');
 
         $wallet = $this->walletService->ensureWallet($driver);
@@ -25,9 +51,10 @@ class DriverWithdrawalService
             abort(422, 'Saldo insuficiente.');
         }
 
-        if ($amount < DriverWalletService::MIN_WITHDRAWAL) {
-            abort(422, 'Valor mínimo de saque: R$ '.number_format(DriverWalletService::MIN_WITHDRAWAL, 2, ',', '.').'.');
+        if ($amount < $quote['minimum']) {
+            abort(422, 'Valor mínimo de saque: R$ '.number_format($quote['minimum'], 2, ',', '.').'.');
         }
+        abort_if($quote['fee'] > 0 && $amount <= $quote['fee'], 422, 'O valor do saque precisa ser maior que a taxa de R$ '.number_format($quote['fee'], 2, ',', '.').'.');
 
         if (DriverWithdrawal::query()
             ->where('driver_id', $driver->user_id)
@@ -38,11 +65,12 @@ class DriverWithdrawalService
 
         abort_unless($this->asaasClient->isConfigured($tenant), 503, 'Gateway de pagamento não configurado.');
 
-        return DB::transaction(function () use ($driver, $amount, $tenant): DriverWithdrawal {
+        return DB::transaction(function () use ($driver, $amount, $tenant, $quote): DriverWithdrawal {
             $withdrawal = DriverWithdrawal::query()->create([
                 'tenant_id' => $tenant->id,
                 'driver_id' => $driver->user_id,
                 'amount' => round($amount, 2),
+                'fee' => $quote['fee'],
                 'status' => 'processing',
                 'pix_key' => $driver->payout_pix_key,
                 'pix_key_type' => $driver->payout_pix_key_type,
