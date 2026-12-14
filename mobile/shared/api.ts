@@ -183,8 +183,8 @@ export const api = {
       `/drivers/nearby?lat=${lat}&lng=${lng}&radius_km=${radiusKm}`,
     ),
 
-  registerDevice: (token: string, platform: string) =>
-    request<{ registrado: boolean }>('/devices', { method: 'POST', body: JSON.stringify({ token, platform }) }),
+  registerDevice: (token: string, platform: string, canais = 1) =>
+    request<{ registrado: boolean }>('/devices', { method: 'POST', body: JSON.stringify({ token, platform, canais }) }),
 
   unregisterDevice: (token: string) =>
     request<{ removido: boolean }>('/devices', { method: 'DELETE', body: JSON.stringify({ token }) }),

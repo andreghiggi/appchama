@@ -30,7 +30,7 @@
     },
     "plugins": [
       "expo-asset",
-      "expo-notifications",
+      ["expo-notifications", { "sounds": ["../shared/sons/vaide_corrida.wav"] }],
       "expo-font",
       [
         "expo-location",

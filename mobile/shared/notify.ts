@@ -1,5 +1,6 @@
 import { Platform, Vibration } from 'react-native';
 import * as Notifications from 'expo-notifications';
+import { CANAL_OFERTAS, SOM_VAIDE } from './push';
 
 const isWeb = Platform.OS === 'web';
 
@@ -84,9 +85,9 @@ function startNativeOfferAlert(subtitle?: string): void {
       content: {
         title: 'Nova corrida disponível',
         body: subtitle ?? 'Toque para abrir e aceitar.',
-        sound: 'default',
+        sound: SOM_VAIDE,
       },
-      trigger: Platform.OS === 'android' ? { channelId: 'ofertas' } : null,
+      trigger: Platform.OS === 'android' ? { channelId: CANAL_OFERTAS } : null,
     }).catch(() => undefined);
   };
   pulse();

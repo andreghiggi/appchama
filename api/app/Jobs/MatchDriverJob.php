@@ -146,7 +146,7 @@ class MatchDriverJob implements ShouldQueue
         $offered = (array) Cache::get($this->offeredKey(), []);
         $declined = $offerService->declinedBy($this->rideId);
 
-        $nearby = $locationService->findNearby($ride->city_id, (float) $ride->origin_lat, (float) $ride->origin_lng, self::MAX_RADIUS_KM);
+        $nearby = $locationService->findNearby($ride->city_id, (float) $ride->origin_lat, (float) $ride->origin_lng, self::MAX_RADIUS_KM, 20, $ride->tenant_id ? (string) $ride->tenant_id : null);
         $nearby = $this->dentroDoLimite($ride, $nearby);
         usort($nearby, fn (array $a, array $b) => $a['distance_km'] <=> $b['distance_km']);
 

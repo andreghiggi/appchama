@@ -14,24 +14,36 @@ class PushService
 {
     private const ENDPOINT = 'https://exp.host/--/api/v2/push/send';
 
+    /** Arquivo de som dentro dos apps (res/raw no Android, pacote no iPhone). */
+    public const SOM_VAIDE = 'vaide_corrida.wav';
+
+    /** Canal do Android que tem o toque alto (a configuração de som de um canal não muda depois de criado). */
+    public static function canalNovo(string $canal): string
+    {
+        return $canal === 'ofertas' ? 'ofertas_v2' : 'default_v2';
+    }
+
     /** @param  array<string, mixed>  $data */
     public function toUser(string $userId, string $title, string $body, array $data = [], string $canal = 'default', ?int $ttlSegundos = null): void
     {
-        $tokens = DeviceToken::withoutGlobalScopes()->where('user_id', $userId)->pluck('token')->all();
-        if ($tokens === []) {
+        $aparelhos = DeviceToken::withoutGlobalScopes()->where('user_id', $userId)->get(['token', 'canais']);
+        if ($aparelhos->isEmpty()) {
             return;
         }
 
-        $messages = array_map(fn (string $token): array => [
-            'to' => $token,
+        $tokens = $aparelhos->pluck('token')->all();
+        // App novo (canais >= 2): toque próprio, alto, em canal novo. App antigo continua com o canal e o som de antes,
+        // porque canal que o aparelho não conhece cai num canal fraco.
+        $messages = $aparelhos->map(fn (DeviceToken $d): array => [
+            'to' => $d->token,
             'title' => $title,
             'body' => $body,
             'data' => $data,
-            'sound' => 'default',
+            'sound' => ((int) $d->canais) >= 2 ? self::SOM_VAIDE : 'default',
             'priority' => 'high',
-            'channelId' => $canal,
+            'channelId' => ((int) $d->canais) >= 2 ? self::canalNovo($canal) : $canal,
             ...($ttlSegundos ? ['ttl' => $ttlSegundos] : []),
-        ], $tokens);
+        ])->all();
 
         try {
             $response = Http::timeout(5)->acceptJson()->post(self::ENDPOINT, $messages);
