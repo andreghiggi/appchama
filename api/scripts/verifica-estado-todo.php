@@ -39,6 +39,9 @@ try {
         echo "  (sem cidade Muçum neste banco: 3 conferencias puladas)\n";
     }
 
+    echo "== Referencia do embarque\n";
+    $check('corrida guarda a referencia do embarque', \Illuminate\Support\Facades\Schema::hasColumn('rides', 'origin_reference') && (new \App\Models\Ride)->isFillable('origin_reference'));
+
     echo "== Interruptor: desligado volta ao limite de 50 km\n";
     config(['rides.estado_todo' => false]);
     $check('com o interruptor desligado, Torres fica fora', $barra(fn () => $area->assertWithinServiceArea(-29.3354, -49.7268, $city, null, 'destino')));

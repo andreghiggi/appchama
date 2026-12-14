@@ -313,6 +313,13 @@ export default function ActiveRideScreen({ rideId, onDone, nextRide }: Props) {
           </View>
         </View>
 
+        {ride.origin_reference && ['accepted', 'driver_arrived'].includes(ride.status) ? (
+          <View style={styles.paradas}>
+            <Text style={styles.paradasTitulo}>Referência do embarque</Text>
+            <Text style={styles.paradaLinha}>{ride.origin_reference}</Text>
+          </View>
+        ) : null}
+
         {paradas.length > 0 && ['accepted', 'driver_arrived', 'in_progress'].includes(ride.status) ? (
           <View style={styles.paradas}>
             <Text style={styles.paradasTitulo}>Paradas no caminho (+ {formatBrl(Number(ride.stops_fee ?? 0))})</Text>

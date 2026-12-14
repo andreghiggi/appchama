@@ -61,6 +61,7 @@ class RideService
             'origin_lat' => $data['origin_lat'],
             'origin_lng' => $data['origin_lng'],
             'origin_address' => $data['origin_address'] ?? null,
+            'origin_reference' => isset($data['origin_reference']) ? (trim((string) $data['origin_reference']) ?: null) : null,
             'destination_lat' => $data['destination_lat'],
             'destination_lng' => $data['destination_lng'],
             'destination_address' => $data['destination_address'] ?? null,
