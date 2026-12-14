@@ -13,12 +13,17 @@ class DriverLocationService
 {
     private const LAST_SEEN_TTL = 300;
 
+    public const GEO_ALL = 'geo:all';
+
     public function update(Driver $driver, float $lat, float $lng): void
     {
         $cityId = $driver->city_id;
         $driverId = $driver->user_id;
 
         Redis::geoadd("geo:city:{$cityId}", $lng, $lat, $driverId);
+        // Índice único do estado todo: a busca não depende da cidade de cadastro do motorista
+        // (corrida em Muçum chama quem está em Muçum, mesmo cadastrado em Encantado).
+        Redis::geoadd(self::GEO_ALL, $lng, $lat, $driverId);
         Redis::setex("driver:{$driverId}:last_seen", self::LAST_SEEN_TTL, now()->timestamp);
 
         $driver->update([
@@ -41,15 +46,15 @@ class DriverLocationService
         }
     }
 
-    public function findNearby(string $cityId, float $lat, float $lng, float $radiusKm = 50, int $limit = 20): array
+    public function findNearby(string $cityId, float $lat, float $lng, float $radiusKm = 50, int $limit = 20, ?string $tenantId = null): array
     {
         $results = Redis::georadius(
-            "geo:city:{$cityId}",
+            self::GEO_ALL,
             $lng,
             $lat,
             $radiusKm,
             'km',
-            ['WITHDIST', 'ASC', 'COUNT' => $limit]
+            ['WITHDIST', 'ASC', 'COUNT' => max($limit, 50)]
         );
 
         $drivers = [];
@@ -69,6 +74,11 @@ class DriverLocationService
                 continue;
             }
 
+            // o índice é do estado todo e de todas as marcas: só entra motorista da mesma marca da corrida
+            if ($tenantId !== null && (string) $driver->tenant_id !== $tenantId) {
+                continue;
+            }
+
             $seen[$driverId] = true;
             $drivers[] = [
                 'driver' => $driver,
@@ -79,12 +89,14 @@ class DriverLocationService
         if (count($drivers) < $limit) {
             $fallback = Driver::query()
                 ->with('user')
-                ->where('city_id', $cityId)
+                ->when($tenantId !== null, fn ($q) => $q->where('tenant_id', $tenantId))
+                ->whereNotNull('current_lat')
+                ->whereNotNull('current_lng')
                 ->where('online', true)
                 ->where('background_check_status', 'approved')
                 ->whereNotIn('subscription_status', ['suspended', 'overdue'])
                 ->whereNotIn('user_id', array_keys($seen))
-                ->limit($limit - count($drivers))
+                ->limit(100)
                 ->get();
 
             foreach ($fallback as $driver) {
@@ -97,14 +109,14 @@ class DriverLocationService
                     continue;
                 }
 
+                $dist = $this->distanceKm($lat, $lng, (float) $driver->current_lat, (float) $driver->current_lng);
+                if ($dist > $radiusKm) {
+                    continue;
+                }
+
                 $drivers[] = [
                     'driver' => $driver,
-                    'distance_km' => $this->distanceKm(
-                        $lat,
-                        $lng,
-                        (float) ($driver->current_lat ?? $lat),
-                        (float) ($driver->current_lng ?? $lng),
-                    ),
+                    'distance_km' => $dist,
                 ];
             }
         }
@@ -238,6 +250,7 @@ class DriverLocationService
         $driver->update(['online' => false]);
         Redis::del("driver:{$driver->user_id}:status");
         Redis::zrem("geo:city:{$driver->city_id}", $driver->user_id);
+        Redis::zrem(self::GEO_ALL, $driver->user_id);
     }
 
     private function maybeSnapshot(string $driverId, Ride $ride, float $lat, float $lng): void

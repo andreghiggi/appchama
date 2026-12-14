@@ -50,6 +50,7 @@ class RideController extends Controller
             'origin_lat' => 'required|numeric',
             'origin_lng' => 'required|numeric',
             'origin_address' => 'nullable|string|max:255',
+            'origin_reference' => 'nullable|string|max:120',
             'destination_lat' => 'required|numeric',
             'destination_lng' => 'required|numeric',
             'destination_address' => 'nullable|string|max:255',

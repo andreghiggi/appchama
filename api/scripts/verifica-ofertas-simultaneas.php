@@ -27,7 +27,7 @@ try {
     };
     $loc = new class extends DriverLocationService {
         public array $lista = [];
-        public function findNearby(string $cityId, float $lat, float $lng, float $radiusKm = 50, int $limit = 20): array
+        public function findNearby(string $cityId, float $lat, float $lng, float $radiusKm = 50, int $limit = 20, ?string $tenantId = null): array
         {
             return array_map(fn ($d) => ['driver' => (object) ['user_id' => $d[0]], 'distance_km' => $d[1]], $this->lista);
         }

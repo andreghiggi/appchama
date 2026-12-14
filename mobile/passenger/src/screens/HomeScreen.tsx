@@ -95,6 +95,7 @@ export default function HomeScreen({ onRideActive }: Props) {
   const destinationRef = useRef(false);
   const [originEditing, setOriginEditing] = useState(false);
   const [originText, setOriginText] = useState('');
+  const [pickupReference, setPickupReference] = useState('');
   const [originSuggestions, setOriginSuggestions] = useState<GeocodeResult[]>([]);
   const originTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // O teclado devolve o texto digitado ao fechar; sem isso ele apagava o endereco recem escolhido.
@@ -604,6 +605,7 @@ export default function HomeScreen({ onRideActive }: Props) {
         origin_lat: activePickup.latitude,
         origin_lng: activePickup.longitude,
         origin_address: originAddress,
+        ...(pickupReference.trim() ? { origin_reference: pickupReference.trim().slice(0, 120) } : {}),
         destination_lat: destinationPoint.latitude,
         destination_lng: destinationPoint.longitude,
         destination_address: destinationPoint.label,
@@ -698,6 +700,15 @@ export default function HomeScreen({ onRideActive }: Props) {
         {followGps && !destinationPoint ? (
           <Text style={styles.gpsHint}>● Sua localização atual · toque para trocar</Text>
         ) : null}
+        <TextInput
+          style={styles.referenceInput}
+          value={pickupReference}
+          onChangeText={setPickupReference}
+          placeholder="Ponto de referência (ex.: portão azul)"
+          placeholderTextColor="#8A93A0"
+          maxLength={120}
+          returnKeyType="done"
+        />
 
         {stops.map((p, i) => (
           <View key={`${p.latitude},${p.longitude},${i}`} style={styles.routeRow}>
@@ -925,6 +936,18 @@ const styles = StyleSheet.create({
     paddingRight: 4,
   },
   routeFake: { flex: 1, paddingHorizontal: 12, paddingVertical: 14 },
+  referenceInput: {
+    marginTop: 8,
+    marginBottom: 4,
+    borderWidth: 1,
+    borderColor: theme.line,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    fontSize: 13,
+    color: theme.ink,
+    backgroundColor: theme.paper,
+  },
   routeFakeText: { fontSize: 13, color: theme.ink },
   routeInput: {
     flex: 1,

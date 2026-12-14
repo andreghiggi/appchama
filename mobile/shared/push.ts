@@ -6,6 +6,10 @@ import { api } from './api';
 
 let tokenAtual: string | null = null;
 
+/** Arquivo de som empacotado no app (plugin expo-notifications em app.json). */
+export const SOM_VAIDE = 'vaide_corrida.wav';
+export const CANAL_OFERTAS = 'ofertas_v2';
+
 // Notificação recebida com o app aberto também aparece (banner + som).
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -24,22 +28,37 @@ export async function registrarPush(): Promise<void> {
   try {
     if (Platform.OS === 'web' || !Device.isDevice) return;
 
+    // Toque próprio do Vai de 55 (alto, ~3 s), tocando no volume de TOQUE do aparelho (não no de notificação, que costuma ficar baixo).
+    // Canais novos (_v2): o Android não deixa trocar o som de um canal que já existe, então criamos outros e apagamos os antigos.
     if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync('default', {
-        name: 'Corridas',
+      await Notifications.setNotificationChannelAsync('default_v2', {
+        name: 'Avisos da corrida',
         importance: Notifications.AndroidImportance.MAX,
-        vibrationPattern: [0, 250, 250, 250],
-        sound: 'default',
+        vibrationPattern: [0, 500, 250, 500],
+        sound: SOM_VAIDE,
+        audioAttributes: {
+          usage: Notifications.AndroidAudioUsage.NOTIFICATION_RINGTONE,
+          contentType: Notifications.AndroidAudioContentType.SONIFICATION,
+        },
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+        enableLights: true,
       });
+      for (const antigo of ['default', 'ofertas']) {
+        await Notifications.deleteNotificationChannelAsync(antigo).catch(() => undefined);
+      }
     }
 
     // Ofertas de corrida: som e vibração fortes, aparecem por cima mesmo com o app fechado.
     if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync('ofertas', {
+      await Notifications.setNotificationChannelAsync('ofertas_v2', {
         name: 'Ofertas de corrida',
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 500, 250, 500, 250, 500],
-        sound: 'default',
+        sound: SOM_VAIDE,
+        audioAttributes: {
+          usage: Notifications.AndroidAudioUsage.NOTIFICATION_RINGTONE,
+          contentType: Notifications.AndroidAudioContentType.SONIFICATION,
+        },
         lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
         enableLights: true,
       });
@@ -56,7 +75,7 @@ export async function registrarPush(): Promise<void> {
     if (!data) return;
 
     tokenAtual = data;
-    await api.registerDevice(data, Platform.OS);
+    await api.registerDevice(data, Platform.OS, 2);
   } catch {
     /* sem permissão, sem Firebase configurado ou sem rede: segue sem push */
   }
