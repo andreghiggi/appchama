@@ -21,6 +21,13 @@ jobs:
       APP: ${{ inputs.app }}
     steps:
       - uses: actions/checkout@v4
+      - name: Escolher Xcode (26.0 a 26.3; o 26.4+ quebra a biblioteca fmt do React Native)
+        run: |
+          ls -d /Applications/Xcode_*.app || true
+          for v in 26.3 26.2 26.1 26.0; do
+            if [ -d "/Applications/Xcode_$v.app" ]; then sudo xcode-select -s "/Applications/Xcode_$v.app/Contents/Developer"; break; fi
+          done
+          xcodebuild -version
       - uses: actions/setup-node@v4
         with:
           node-version: 20
