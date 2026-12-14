@@ -373,7 +373,7 @@ export default function ActiveRideScreen({ rideId, onDone, nextRide }: Props) {
 
         <EsperaContador ride={ride} />
 
-        {['accepted', 'driver_arrived', 'in_progress', 'awaiting_payment'].includes(ride.status) ? <AcoesCorrida rideId={rideId} papel="driver" /> : null}
+        {['accepted', 'driver_arrived', 'in_progress', 'awaiting_payment'].includes(ride.status) ? <AcoesCorrida rideId={rideId} papel="driver" telefone={ride.passenger?.phone} /> : null}
 
         {aguardandoPagamento && (
           <Text style={styles.meta}>
