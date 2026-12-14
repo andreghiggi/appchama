@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Linking, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { api } from './api';
 import { formatBrl } from './fare';
 import { rideStatusLabel } from './labels';
@@ -146,6 +146,35 @@ Corrida: ${formatBrl(Number(item.final_fare))}`
               </Text>
               <Text style={styles.valor}>{formatBrl(valorDaCorrida(item, papel))}</Text>
             </View>
+            {item.status === 'scheduled' ? (
+              <Pressable
+                hitSlop={6}
+                onPress={() =>
+                  Alert.alert('Cancelar corrida agendada?', item.scheduled_for ? `Marcada para ${dataBr(item.scheduled_for)}.` : '', [
+                    { text: 'Manter', style: 'cancel' },
+                    {
+                      text: 'Cancelar corrida',
+                      style: 'destructive',
+                      onPress: () => {
+                        api.cancelRide(item.id, 'Agendamento cancelado').then(() => carregar(1, true)).catch((e) => Alert.alert('Cancelar', e instanceof Error ? e.message : 'Não foi possível cancelar.'));
+                      },
+                    },
+                  ])
+                }
+              >
+                <Text style={{ color: '#D32F2F', fontWeight: '700', marginTop: 6, fontSize: 12 }}>Cancelar agendamento</Text>
+              </Pressable>
+            ) : null}
+            {item.status === 'completed' ? (
+              <Pressable
+                hitSlop={6}
+                onPress={() => {
+                  api.receiptLink(item.id).then((r) => Linking.openURL(r.url)).catch((e) => Alert.alert('Recibo', e instanceof Error ? e.message : 'Não foi possível abrir.'));
+                }}
+              >
+                <Text style={{ color: theme.ink, fontWeight: '700', marginTop: 6, fontSize: 12 }}>Ver recibo</Text>
+              </Pressable>
+            ) : null}
             {item.status.startsWith('canceled') && item.canceled_reason ? (
               <Text style={styles.motivo}>Motivo: {item.canceled_reason}</Text>
             ) : null}

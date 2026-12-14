@@ -51,6 +51,11 @@ class RideController extends Controller
             'origin_lng' => 'required|numeric',
             'origin_address' => 'nullable|string|max:255',
             'origin_reference' => 'nullable|string|max:120',
+            'scheduled_for' => 'nullable|date',
+            'needs' => 'nullable|array|max:5',
+            'needs.*' => 'string|in:bagagem,pet,cadeirinha,acessivel,ar',
+            'rider_name' => 'nullable|string|max:80',
+            'rider_phone' => ['nullable', 'string', 'regex:/^\d{10,13}$/'],
             'pay_preference' => 'nullable|in:app,direct_pix,direct_cash,direct_card_machine',
             'cash_change_for' => 'nullable|numeric|min:0|max:10000',
             'destination_lat' => 'required|numeric',
@@ -141,6 +146,12 @@ class RideController extends Controller
             $city,
             array_values($data['stops'] ?? []),
         );
+
+        $tenant = $request->user()->tenant;
+        $prepago = app(\App\Domains\Payments\Services\PrepaidRideService::class);
+        $estimate['prepaid'] = $tenant ? $prepago->exige($tenant, (float) ($estimate['distance_km'] ?? 0)) : false;
+        $estimate['prepay_km'] = $tenant ? $prepago->limiteKm($tenant) : 0;
+        $estimate['prepay_cancel_fee'] = $tenant ? $prepago->taxaCancelamento($tenant) : 0;
 
         return response()->json($estimate);
     }
@@ -248,6 +259,13 @@ class RideController extends Controller
         $ride = $this->rideService->arrive($ride, $request->user());
 
         return response()->json($this->trackingService->mergeIntoRide($ride));
+    }
+
+    public function enRoute(Ride $ride, Request $request): JsonResponse
+    {
+        abort_unless($request->user()->isDriver(), 403);
+
+        return response()->json($this->trackingService->mergeIntoRide($this->rideService->enRoute($ride, $request->user())));
     }
 
     public function arriveStop(Ride $ride, int $index, Request $request): JsonResponse

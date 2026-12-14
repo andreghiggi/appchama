@@ -21,6 +21,8 @@ import { AppMap, AppMarker, AppRoute } from '../../../shared/SimpleMap';
 import { rideStatusLabel } from '../../../shared/labels';
 import { theme } from '../../../shared/theme';
 import { AdicionaisMotorista } from '../../../shared/AdicionaisCorrida';
+import { rotuloNecessidade } from '../../../shared/necessidades';
+import AcoesCorrida from '../../../shared/AcoesCorrida';
 import QrGrade from '../../../shared/QrGrade';
 import type { DirectMethod, NextRide, Ride } from '../../../shared/types';
 
@@ -181,7 +183,11 @@ export default function ActiveRideScreen({ rideId, onDone, nextRide }: Props) {
   const nextAction = async () => {
     setLoading(true);
     try {
-      if (ride?.status === 'accepted') {
+      if (ride?.status === 'accepted' && ride.prepaid && ride.payment_status !== 'paid') {
+        Alert.alert('Aguarde o pagamento', 'Corrida longa: o passageiro paga antes. Avisamos quando cair.');
+      } else if (ride?.status === 'accepted' && ride.prepaid && !ride.en_route_at) {
+        setRide(await api.enRoute(rideId));
+      } else if (ride?.status === 'accepted') {
         setRide(await api.arriveRide(rideId));
       } else if (ride?.status === 'driver_arrived') {
         // Ao iniciar, o servidor ja devolve o segundo trajeto (ate o destino) e o tempo estimado.
@@ -239,8 +245,15 @@ export default function ActiveRideScreen({ rideId, onDone, nextRide }: Props) {
       ? { latitude: destLat, longitude: destLng, label: 'Destino' }
       : { latitude: lat, longitude: lng, label: 'Embarque' };
 
+  const aguardaPagar = Boolean(ride.prepaid) && ride.payment_status !== 'paid' && ['accepted', 'driver_arrived', 'in_progress'].includes(ride.status);
+  const precisaSair = Boolean(ride.prepaid) && ride.status === 'accepted' && !ride.en_route_at && !aguardaPagar;
+
   const label =
-    ride.status === 'accepted'
+    aguardaPagar
+      ? 'Aguardando o passageiro pagar'
+      : precisaSair
+        ? 'Estou a caminho'
+        : ride.status === 'accepted'
       ? 'Cheguei no embarque'
       : ride.status === 'driver_arrived'
         ? 'Iniciar corrida'
@@ -323,6 +336,13 @@ export default function ActiveRideScreen({ rideId, onDone, nextRide }: Props) {
           </View>
         </View>
 
+        {(ride.needs?.length || ride.rider_name) && ['accepted', 'driver_arrived', 'in_progress'].includes(ride.status) ? (
+          <View style={styles.paradas}>
+            {ride.rider_name ? <Text style={styles.paradaLinha}>Quem viaja: {ride.rider_name}{ride.rider_phone ? ` · ${ride.rider_phone}` : ''}</Text> : null}
+            {ride.needs?.length ? <Text style={styles.paradaLinha}>Precisa de: {ride.needs.map(rotuloNecessidade).join(' · ')}</Text> : null}
+          </View>
+        ) : null}
+
         {ride.origin_reference && ['accepted', 'driver_arrived'].includes(ride.status) ? (
           <View style={styles.paradas}>
             <Text style={styles.paradasTitulo}>Referência do embarque</Text>
@@ -350,6 +370,8 @@ export default function ActiveRideScreen({ rideId, onDone, nextRide }: Props) {
           </Text>
         ) : null}
 
+        {['accepted', 'driver_arrived', 'in_progress', 'awaiting_payment'].includes(ride.status) ? <AcoesCorrida rideId={rideId} papel="driver" /> : null}
+
         {aguardandoPagamento && (
           <Text style={styles.meta}>
             {pagamentoDireto
@@ -359,7 +381,7 @@ export default function ActiveRideScreen({ rideId, onDone, nextRide }: Props) {
         )}
 
         {['accepted', 'driver_arrived', 'in_progress'].includes(ride.status) && (
-          <Pressable style={styles.button} onPress={nextAction} disabled={loading}>
+          <Pressable style={[styles.button, aguardaPagar && { opacity: 0.5 }]} onPress={nextAction} disabled={loading || aguardaPagar}>
             {loading ? <ActivityIndicator color={theme.ink} /> : <Text style={styles.buttonText}>{label}</Text>}
           </Pressable>
         )}

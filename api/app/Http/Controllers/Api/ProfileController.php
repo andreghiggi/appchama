@@ -28,6 +28,8 @@ class ProfileController extends Controller
             'home_state' => ['sometimes', 'required', 'string', 'size:2'],
             'home_lat' => ['nullable', 'numeric'],
             'home_lng' => ['nullable', 'numeric'],
+            'emergency_name' => ['nullable', 'string', 'max:80'],
+            'emergency_phone' => ['nullable', 'string', 'regex:/^\d{10,13}$/'],
         ]);
 
         if (isset($data['cpf']) && ! Cpf::isValid($data['cpf'])) {
@@ -45,6 +47,11 @@ class ProfileController extends Controller
         }
         if ($nome !== '') {
             $novos['name'] = $nome;
+        }
+        foreach (['emergency_name', 'emergency_phone'] as $campo) {
+            if (array_key_exists($campo, $data)) {
+                $novos[$campo] = $data[$campo] ?: null;
+            }
         }
         foreach (['home_lat', 'home_lng'] as $coord) {
             if (isset($data[$coord])) {

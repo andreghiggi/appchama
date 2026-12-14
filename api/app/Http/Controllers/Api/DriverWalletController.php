@@ -112,6 +112,29 @@ class DriverWalletController extends Controller
         return response()->json(['weeks' => $this->earningsReport->weeklyReport($driver, $weeks)]);
     }
 
+    /** Ganhos liquidos por dia (corridas concluidas), para o grafico do motorista. */
+    public function earningsChart(Request $request): JsonResponse
+    {
+        $driver = $request->user()->driver;
+        abort_unless($driver, 403);
+        $dias = max(7, min(30, (int) $request->integer('days', 14)));
+        $inicio = now()->timezone('America/Sao_Paulo')->startOfDay()->subDays($dias - 1);
+
+        $linhas = \App\Models\Ride::query()
+            ->where('driver_id', $driver->user_id)->where('status', 'completed')->where('completed_at', '>=', $inicio->copy()->utc())
+            ->get(['completed_at', 'driver_net_amount', 'final_fare', 'estimated_fare'])
+            ->groupBy(fn ($r) => $r->completed_at->timezone('America/Sao_Paulo')->format('Y-m-d'));
+
+        $out = [];
+        for ($i = 0; $i < $dias; $i++) {
+            $dia = $inicio->copy()->addDays($i)->format('Y-m-d');
+            $rs = $linhas[$dia] ?? collect();
+            $out[] = ['date' => $dia, 'rides' => $rs->count(), 'net' => round((float) $rs->sum(fn ($r) => (float) ($r->driver_net_amount ?? $r->final_fare ?? $r->estimated_fare)), 2)];
+        }
+
+        return response()->json(['days' => $out, 'total' => round(array_sum(array_column($out, 'net')), 2)]);
+    }
+
     public function listWithdrawals(Request $request): JsonResponse
     {
         $driver = $request->user()->driver;

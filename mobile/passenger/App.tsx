@@ -123,7 +123,12 @@ function MainApp() {
           ride={paymentRide}
           onPaid={(ride) => {
             setPaymentRide(null);
-            setSummaryRide(ride);
+            // corrida longa paga antes de sair: volta para acompanhar a viagem
+            if (ride.prepaid && ride.status !== 'completed') {
+              setActiveRide((atual) => atual ?? ride);
+            } else {
+              setSummaryRide(ride);
+            }
           }}
         />
       </TelaSegura>
@@ -158,6 +163,7 @@ function MainApp() {
               setSummaryRide(ride);
             }
           }}
+          onPay={(ride) => setPaymentRide(ride)}
           onAwaitingPayment={(ride) => {
             setActiveRide(null);
             setPaymentRide(ride);

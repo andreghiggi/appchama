@@ -89,6 +89,15 @@ Route::prefix('v1')->middleware(['tenant'])->group(function () {
         Route::get('/support/tickets/{supportTicket}', [SupportTicketController::class, 'show']);
         Route::post('/support/tickets/{supportTicket}/messages', [SupportTicketController::class, 'reply'])->middleware('throttle:30,1');
         Route::post('/support/tickets/{supportTicket}/close', [SupportTicketController::class, 'close']);
+        Route::post('/rides/{ride}/en-route', [RideController::class, 'enRoute']);
+        Route::get('/driver-prefs', [\App\Http\Controllers\Api\RideSocialController::class, 'prefs']);
+        Route::post('/rides/{ride}/driver-pref', [\App\Http\Controllers\Api\RideSocialController::class, 'setPref']);
+        Route::get('/drivers/earnings-chart', [DriverWalletController::class, 'earningsChart']);
+        Route::get('/rides/{ride}/messages', [\App\Http\Controllers\Api\RideSocialController::class, 'messages']);
+        Route::post('/rides/{ride}/messages', [\App\Http\Controllers\Api\RideSocialController::class, 'sendMessage'])->middleware('throttle:60,1');
+        Route::post('/rides/{ride}/share', [\App\Http\Controllers\Api\RideSocialController::class, 'share']);
+        Route::post('/rides/{ride}/sos', [\App\Http\Controllers\Api\RideSocialController::class, 'sos'])->middleware('throttle:10,1');
+        Route::post('/rides/{ride}/receipt-link', [\App\Http\Controllers\Api\RideSocialController::class, 'receiptLink']);
         Route::get('/saved-addresses', [SavedAddressController::class, 'index']);
         Route::post('/saved-addresses', [SavedAddressController::class, 'store']);
         Route::delete('/saved-addresses/{savedAddress}', [SavedAddressController::class, 'destroy']);

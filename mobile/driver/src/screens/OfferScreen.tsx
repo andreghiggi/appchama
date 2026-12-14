@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api } from '../../../shared/api';
 import { toNumber } from '../../../shared/coords';
+import { rotuloNecessidade } from '../../../shared/necessidades';
 import { formatBrl } from '../../../shared/fare';
 import { AppMap, AppMarker, AppRoute } from '../../../shared/SimpleMap';
 import { stopOfferAlert } from '../../../shared/notify';
@@ -152,6 +153,8 @@ export default function OfferScreen({ ride, expiresIn, onAccepted, onDismiss }: 
           <Text style={styles.ponto}>Embarque{trecho(minEmbarque, ateEmbarque) ? ` · ${trecho(minEmbarque, ateEmbarque)}` : ''}</Text>
           <Text style={styles.endereco}>{ride.origin_address ?? 'Próximo a você'}</Text>
           {ride.origin_reference ? <Text style={styles.endereco}>Referência: {ride.origin_reference}</Text> : null}
+          {ride.needs?.length ? <Text style={styles.endereco}>Precisa de: {ride.needs.map(rotuloNecessidade).join(' · ')}</Text> : null}
+          {ride.rider_name ? <Text style={styles.endereco}>Quem viaja: {ride.rider_name}</Text> : null}
           {paradas.map((p, i) => (
             <View key={`${p.lat},${p.lng},${i}`}>
               <Text style={[styles.ponto, styles.pontoSeguinte]}>Parada {i + 1}</Text>

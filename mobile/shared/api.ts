@@ -1,6 +1,6 @@
 import { API_URL, TENANT_SLUG } from './theme';
 import type { BrandConfig } from './brand';
-import type { Ride, User, City, GeocodeResult, RidePaymentInfo, DriverWalletInfo, DriverWithdrawal, SupportTicket, RideExtra, NextRide, DirectMethod } from './types';
+import type { Ride, User, City, GeocodeResult, RidePaymentInfo, DriverWalletInfo, DriverWithdrawal, SupportTicket, RideExtra, NextRide, DirectMethod, RideMessage, SavedAddress } from './types';
 
 let authToken: string | null = null;
 
@@ -109,6 +109,8 @@ export const api = {
     home_state?: string;
     home_lat?: number;
     home_lng?: number;
+    emergency_name?: string | null;
+    emergency_phone?: string | null;
   }) =>
     request<User>('/profile', {
       method: 'PUT',
@@ -286,6 +288,9 @@ export const api = {
       stops_count?: number;
       stop_fee?: number;
       stops_fee?: number;
+      prepaid?: boolean;
+      prepay_km?: number;
+      prepay_cancel_fee?: number;
       polyline: string | null;
       coordinates: Array<{ latitude: number; longitude: number }>;
     }>('/rides/estimate?' + new URLSearchParams({
@@ -316,6 +321,7 @@ export const api = {
 
   acceptRide: (id: string) => request<Ride>(`/rides/${id}/accept`, { method: 'POST' }),
   declineRide: (id: string) => request(`/rides/${id}/decline`, { method: 'POST' }),
+  enRoute: (id: string) => request<Ride>(`/rides/${id}/en-route`, { method: 'POST' }),
   arriveRide: (id: string) => request<Ride>(`/rides/${id}/arrive`, { method: 'POST' }),
   startRide: (id: string) => request<Ride>(`/rides/${id}/start`, { method: 'POST' }),
   completeRide: (id: string) => request<Ride>(`/rides/${id}/complete`, { method: 'POST' }),
@@ -347,6 +353,24 @@ export const api = {
   confirmDirectPayment: (id: string, directMethod?: DirectMethod) =>
     request<Ride>(`/rides/${id}/confirm-direct-payment`, { method: 'POST', body: JSON.stringify(directMethod ? { direct_method: directMethod } : {}) }),
   /** Pix direto: QR com o valor exato, na chave do motorista (sem passar pelo Asaas). */
+  getRideMessages: (id: string) => request<{ data: RideMessage[] }>(`/rides/${id}/messages`).then((r) => r.data),
+  sendRideMessage: (id: string, body: string) =>
+    request<RideMessage>(`/rides/${id}/messages`, { method: 'POST', body: JSON.stringify({ body }) }),
+  shareRide: (id: string) => request<{ url: string }>(`/rides/${id}/share`, { method: 'POST' }),
+  sendSos: (id: string, lat?: number, lng?: number) =>
+    request<{ id: string; url: string; emergency_name?: string | null; emergency_phone?: string | null }>(`/rides/${id}/sos`, {
+      method: 'POST',
+      body: JSON.stringify({ lat, lng }),
+    }),
+  receiptLink: (id: string) => request<{ url: string }>(`/rides/${id}/receipt-link`, { method: 'POST' }),
+  listSavedAddresses: () => request<{ data: SavedAddress[] }>('/saved-addresses').then((r) => r.data),
+  saveAddress: (label: string, address: string, lat: number, lng: number) =>
+    request<SavedAddress>('/saved-addresses', { method: 'POST', body: JSON.stringify({ label, address, lat, lng }) }),
+  deleteSavedAddress: (id: string) => request<unknown>(`/saved-addresses/${id}`, { method: 'DELETE' }),
+  setDriverPref: (rideId: string, kind: 'favorite' | 'blocked' | 'none') =>
+    request<{ kind: string }>(`/rides/${rideId}/driver-pref`, { method: 'POST', body: JSON.stringify({ kind }) }),
+  earningsChart: (days = 14) =>
+    request<{ days: { date: string; rides: number; net: number }[]; total: number }>(`/drivers/earnings-chart?days=${days}`),
   getDirectPix: (id: string) => request<{ amount: number; copy_paste: string; qr_matrix: number[][] }>(`/rides/${id}/direct-pix`),
   getWithdrawalQuote: () =>
     request<{ minimum: number; free_per_week: number; used_this_week: number; free_left: number; fee: number }>('/drivers/withdrawals/quote'),
