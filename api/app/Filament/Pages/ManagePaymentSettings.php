@@ -61,6 +61,7 @@ class ManagePaymentSettings extends Page
             'withdraw_extra_fee' => (float) ($tenant->withdraw_extra_fee ?? 2),
             'prepay_km' => (int) ($tenant->prepay_km ?? 100),
             'prepay_cancel_fee' => (float) ($tenant->prepay_cancel_fee ?? 10),
+            'referral_discount' => (float) ($tenant->referral_discount ?? 5),
             'payment_pix' => (bool) ($methods['pix'] ?? true),
             'payment_credit_card' => (bool) ($methods['credit_card'] ?? true),
             'payment_direct_driver' => (bool) ($methods['direct_driver'] ?? true),
@@ -113,6 +114,7 @@ class ManagePaymentSettings extends Page
                 'withdraw_extra_fee' => $isPlatform ? max(0, (float) ($data['withdraw_extra_fee'] ?? 2)) : $tenant->withdraw_extra_fee,
                 'prepay_km' => $isPlatform ? max(0, (int) ($data['prepay_km'] ?? 100)) : $tenant->prepay_km,
                 'prepay_cancel_fee' => $isPlatform ? max(0, (float) ($data['prepay_cancel_fee'] ?? 10)) : $tenant->prepay_cancel_fee,
+                'referral_discount' => $isPlatform ? max(0, (float) ($data['referral_discount'] ?? 5)) : $tenant->referral_discount,
                 'payment_methods_enabled' => $isPlatform
                     ? [
                         'pix' => (bool) $data['payment_pix'],
@@ -250,6 +252,14 @@ class ManagePaymentSettings extends Page
                         ->step(1)
                         
                         ->helperText('Do saque seguinte na mesma semana (segunda a domingo) desconta a taxa abaixo.'),
+                    TextInput::make('referral_discount')
+                        ->label('Desconto de indicação (R$)')
+                        ->disabled(fn (): bool => ! auth()->user()?->is_platform_admin)
+                        ->numeric()
+                        ->minValue(0)
+                        ->step(0.01)
+                        ->suffix('R$')
+                        ->helperText('Quem usa o código de um amigo ganha esse desconto na 1ª corrida; o amigo ganha o mesmo quando o indicado termina a 1ª corrida.'),
                     TextInput::make('prepay_km')
                         ->label('Pagamento antecipado acima de (km)')
                         ->disabled(fn (): bool => ! auth()->user()?->is_platform_admin)
@@ -351,6 +361,7 @@ class ManagePaymentSettings extends Page
             'withdraw_extra_fee' => (float) ($tenant->withdraw_extra_fee ?? 2),
             'prepay_km' => (int) ($tenant->prepay_km ?? 100),
             'prepay_cancel_fee' => (float) ($tenant->prepay_cancel_fee ?? 10),
+            'referral_discount' => (float) ($tenant->referral_discount ?? 5),
             'payment_pix' => true,
             'payment_credit_card' => true,
             'payment_direct_driver' => true,
@@ -419,6 +430,7 @@ class ManagePaymentSettings extends Page
             'withdraw_extra_fee' => (float) ($tenant->withdraw_extra_fee ?? 2),
             'prepay_km' => (int) ($tenant->prepay_km ?? 100),
             'prepay_cancel_fee' => (float) ($tenant->prepay_cancel_fee ?? 10),
+            'referral_discount' => (float) ($tenant->referral_discount ?? 5),
             'payment_pix' => (bool) ($methods['pix'] ?? true),
             'payment_credit_card' => (bool) ($methods['credit_card'] ?? true),
             'payment_direct_driver' => (bool) ($methods['direct_driver'] ?? true),

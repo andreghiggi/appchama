@@ -239,8 +239,8 @@ class MatchDriverJob implements ShouldQueue
                 return false; // Pix direto precisa da chave do motorista para gerar o QR
             }
 
-            if ($ride->prepaid) {
-                return true; // corrida longa e paga antes: nao exige credito na carteira
+            if ($ride->prepaid || $ride->company_id) {
+                return true; // corrida longa (paga antes) ou de empresa (fatura): nao exige credito na carteira
             }
 
             return $carteira->canOperate($carteira->ensureWallet($driver));
@@ -286,6 +286,7 @@ class MatchDriverJob implements ShouldQueue
         if ($ride->status === 'searching') {
             $ride->update(['status' => 'no_drivers_available']);
             event(new RideStatusChanged($ride->fresh()));
+            app(\App\Domains\Payments\Services\CouponService::class)->liberar($ride);
             if ($ride->prepaid) {
                 try {
                     app(\App\Domains\Payments\Services\PrepaidRideService::class)->devolver($ride);

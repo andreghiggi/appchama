@@ -54,9 +54,20 @@ class RideService
         ], $data['stops'] ?? [], array_keys($data['stops'] ?? []));
 
         $tenant = $passenger->tenant;
-        $prepago = $tenant && app(\App\Domains\Payments\Services\PrepaidRideService::class)->exige($tenant, (float) ($estimate['distance_km'] ?? 0));
+        $empresa = ($data['pay_preference'] ?? null) === 'company'
+            ? app(\App\Domains\Payments\Services\CompanyAccountService::class)->liberar($passenger, (float) $estimate['estimated_fare'])
+            : null;
+        abort_if($empresa && ! empty($data['coupon_code']), 422, 'Cupom não vale em corrida da conta empresa.');
+        $prepago = ! $empresa && $tenant && app(\App\Domains\Payments\Services\PrepaidRideService::class)->exige($tenant, (float) ($estimate['distance_km'] ?? 0));
         if ($prepago) {
             $data['pay_preference'] = 'app'; // corrida longa: sempre paga antes, pelo aplicativo
+        }
+
+        // cupom: so para pagamento pelo app (corrida longa sempre e); o desconto aparece antes do pedido
+        $cupom = null;
+        if (! empty($data['coupon_code'])) {
+            abort_if(in_array($data['pay_preference'] ?? null, ['direct_pix', 'direct_cash', 'direct_card_machine'], true), 422, 'O cupom vale só para pagamento pelo aplicativo (Pix ou cartão).');
+            $cupom = app(\App\Domains\Payments\Services\CouponService::class)->validar($passenger, (string) $data['coupon_code'], (float) $estimate['estimated_fare'], $city->id);
         }
 
         $agendada = null;
@@ -76,7 +87,8 @@ class RideService
             'origin_lat' => $data['origin_lat'],
             'origin_lng' => $data['origin_lng'],
             'origin_address' => $data['origin_address'] ?? null,
-            'pay_preference' => in_array($data['pay_preference'] ?? null, ['direct_pix', 'direct_cash', 'direct_card_machine'], true) ? $data['pay_preference'] : null,
+            'company_id' => $empresa?->id,
+            'pay_preference' => $empresa ? 'company' : (in_array($data['pay_preference'] ?? null, ['direct_pix', 'direct_cash', 'direct_card_machine'], true) ? $data['pay_preference'] : null),
             'direct_method' => ['direct_pix' => 'pix', 'direct_cash' => 'cash', 'direct_card_machine' => 'card_machine'][$data['pay_preference'] ?? ''] ?? null,
             'cash_change_for' => ($data['pay_preference'] ?? null) === 'direct_cash' && ! empty($data['cash_change_for']) ? round((float) $data['cash_change_for'], 2) : null,
             'needs' => ! empty($data['needs']) ? array_values(array_unique($data['needs'])) : null,
@@ -93,6 +105,10 @@ class RideService
             'distance_km' => $estimate['distance_km'],
             'requested_at' => now(),
         ]);
+
+        if ($cupom) {
+            app(\App\Domains\Payments\Services\CouponService::class)->reservar($ride, $cupom['coupon'], $cupom['discount']);
+        }
 
         if (! $agendada) {
             $this->startMatching($ride);
@@ -147,7 +163,7 @@ class RideService
 
         $offeredRide = $this->offerService->getPending($driver->id);
         $tenant = $ride->tenant ?? $ride->load('tenant')->tenant;
-        if (! $ride->prepaid) { // corrida longa e paga antes: a taxa sai do proprio pagamento, nao exige credito
+        if (! $ride->prepaid && ! $ride->company_id) { // corrida longa (paga antes) e de empresa (fatura): nao exige credito
             $this->walletService->assertCanAcceptRide($driver->driver, (float) $ride->estimated_fare, (float) ($tenant->platform_commission_pct ?? 15));
         }
         abort_unless($offeredRide && $offeredRide->id === $ride->id, 422, $this->motivoOfertaIndisponivel($ride, $driver));
@@ -203,6 +219,20 @@ class RideService
         }
     }
 
+    /** Quanto cobrar de espera: so se a cidade ligou a regra e o passageiro passou da tolerancia. */
+    public function taxaDeEspera(Ride $ride): float
+    {
+        $ride->loadMissing('city');
+        $city = $ride->city;
+        if (! $city || ! $city->wait_rule_enabled || ! $ride->arrived_at || $ride->prepaid) {
+            return 0.0;
+        }
+        $minutos = (int) ceil(max(0, $ride->arrived_at->diffInSeconds(now(), true)) / 60) - (int) $city->wait_free_min;
+        $minutos = max(0, min((int) $city->wait_max_min, $minutos));
+
+        return round($minutos * (float) $city->wait_fee_per_min, 2);
+    }
+
     /** Corrida longa: o motorista so sai depois que o passageiro pagou; "Estou a caminho" marca a saida. */
     public function enRoute(Ride $ride, User $driver): Ride
     {
@@ -228,7 +258,7 @@ class RideService
         $this->assertDriver($ride, $driver);
         $this->exigirPagamentoAntecipado($ride);
         $this->exigirCorridaAnteriorTerminada($ride);
-        $this->transition($ride, 'driver_arrived');
+        $this->transition($ride, 'driver_arrived', ['arrived_at' => now()]);
 
         return $ride->fresh(self::RIDE_RELATIONS);
     }
@@ -238,7 +268,7 @@ class RideService
         $this->assertDriver($ride, $driver);
         $this->exigirPagamentoAntecipado($ride);
         $this->exigirCorridaAnteriorTerminada($ride);
-        $this->transition($ride, 'in_progress', ['started_at' => now()]);
+        $this->transition($ride, 'in_progress', ['started_at' => now(), 'wait_fee' => $this->taxaDeEspera($ride)]);
 
         return $ride->fresh(self::RIDE_RELATIONS);
     }
@@ -270,6 +300,11 @@ class RideService
             $final['final_fare'] = $estimado;
         }
 
+        // tempo de espera (so corrida paga no fim: a corrida longa ja foi paga antes pelo valor combinado)
+        if (! $ride->prepaid && (float) $ride->wait_fee > 0) {
+            $final['final_fare'] = round((float) $final['final_fare'] + (float) $ride->wait_fee, 2);
+        }
+
         $split = $this->commissionCalculator->split($final['final_fare'], $ride->tenant);
 
         $this->transition($ride, 'awaiting_payment', [
@@ -277,10 +312,11 @@ class RideService
             'platform_fee_amount' => $split['platform_fee'],
             'driver_net_amount' => $split['net'],
             'distance_km' => $final['distance_km'],
-            'payment_status' => $ride->prepaid && $ride->payment_status === 'paid' ? 'paid' : 'pending',
+            'payment_status' => ($ride->prepaid && $ride->payment_status === 'paid') || $ride->company_id ? 'paid' : 'pending',
+            ...($ride->company_id ? ['payment_method' => 'company', 'paid_at' => now()] : []),
         ]);
 
-        if ($ride->prepaid && $ride->fresh()->payment_status === 'paid') {
+        if (($ride->prepaid || $ride->company_id) && $ride->fresh()->payment_status === 'paid') {
             app(\App\Domains\Payments\Services\RidePaymentService::class)->settlePrepaid($ride);
         }
 
@@ -317,6 +353,8 @@ class RideService
         if ($ride->driver_id) {
             app(RideChainService::class)->releaseIfFree($ride->driver_id, $this->driverLocation);
         }
+
+        app(\App\Domains\Payments\Services\CouponService::class)->liberar($ride);
 
         // Corrida longa ja paga: devolve tudo, ou tudo menos a taxa se o motorista ja tinha saido
         if ($ride->prepaid && ! $user->isDriver()) {

@@ -34,6 +34,20 @@ class PublicRideController extends Controller
         return response()->view('recibo', ['ride' => $r, 'tenant' => $r->tenant]);
     }
 
+    /** Fatura mensal da empresa (link assinado, gerado pelo painel). */
+    public function fatura(string $company): Response
+    {
+        $c = \App\Models\Company::withoutGlobalScopes()->findOrFail($company);
+        $mes = (string) request('mes', now()->timezone('America/Sao_Paulo')->format('Y-m'));
+        abort_unless(preg_match('/^\d{4}-\d{2}$/', $mes) === 1, 404);
+        $ini = \Illuminate\Support\Carbon::createFromFormat('Y-m-d H:i:s', $mes.'-01 00:00:00', 'America/Sao_Paulo')->utc();
+        $rides = Ride::withoutGlobalScopes()->with('passenger')->where('company_id', $c->id)->where('status', 'completed')
+            ->where('completed_at', '>=', $ini)->where('completed_at', '<', $ini->copy()->addMonth())->orderBy('completed_at')->get();
+        $total = round((float) $rides->sum(fn (Ride $r) => (float) ($r->final_fare ?? $r->estimated_fare)), 2);
+
+        return response()->view('fatura', ['company' => $c, 'tenant' => \App\Models\Tenant::query()->find($c->tenant_id), 'mes' => $mes, 'rides' => $rides, 'total' => $total]);
+    }
+
     /** @return array<string, mixed> */
     private function dados(Ride $ride): array
     {
