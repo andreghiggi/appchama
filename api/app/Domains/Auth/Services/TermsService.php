@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
  */
 class TermsService
 {
-    public const VERSION = '2026-12-02.1';
+    public const VERSION = '2026-12-14.1';
 
     public function role(User $user): string
     {
