@@ -14,7 +14,7 @@ on:
 
 jobs:
   ios:
-    runs-on: macos-15
+    runs-on: macos-14
     timeout-minutes: 90
     env:
       MARCA: vaide55
