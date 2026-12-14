@@ -5,10 +5,10 @@ import { requestCurrentLocation } from './location';
 import { theme } from './theme';
 import type { RideMessage } from './types';
 
-type Props = { rideId: string; papel: 'passenger' | 'driver' };
+type Props = { rideId: string; papel: 'passenger' | 'driver'; telefone?: string | null };
 
 /** Botões da corrida em andamento: conversar com a outra pessoa, compartilhar a viagem (passageiro) e pedir socorro (SOS). */
-export default function AcoesCorrida({ rideId, papel }: Props) {
+export default function AcoesCorrida({ rideId, papel, telefone }: Props) {
   const [chatAberto, setChatAberto] = useState(false);
   const [naoLidas, setNaoLidas] = useState(0);
   const ultimaVista = useRef<string | null>(null);
@@ -39,6 +39,15 @@ export default function AcoesCorrida({ rideId, papel }: Props) {
     } catch (e) {
       Alert.alert('Não foi possível compartilhar', e instanceof Error ? e.message : 'Tente de novo.');
     }
+  };
+
+  const ligar = () => {
+    const numero = (telefone ?? '').replace(/\D/g, '');
+    if (!numero) return;
+    Alert.alert('Ligar agora?', `Vai abrir o telefone do aparelho para ligar para ${papel === 'passenger' ? 'o motorista' : 'o passageiro'}.`, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Ligar', onPress: () => { void Linking.openURL(`tel:+${numero.startsWith('55') ? numero : `55${numero}`}`); } },
+    ]);
   };
 
   const sos = () => {
@@ -77,6 +86,11 @@ export default function AcoesCorrida({ rideId, papel }: Props) {
       <Pressable style={styles.botao} onPress={() => setChatAberto(true)} accessibilityRole="button">
         <Text style={styles.botaoTexto}>💬 Chat{naoLidas > 0 ? ' •' : ''}</Text>
       </Pressable>
+      {telefone ? (
+        <Pressable style={styles.botao} onPress={ligar} accessibilityRole="button">
+          <Text style={styles.botaoTexto}>📞 Ligar</Text>
+        </Pressable>
+      ) : null}
       {papel === 'passenger' ? (
         <Pressable style={styles.botao} onPress={compartilhar} accessibilityRole="button">
           <Text style={styles.botaoTexto}>📍 Compartilhar</Text>
