@@ -104,6 +104,18 @@ export default function RideScreen({ ride: initial, onFinish, onCompleted, onAwa
         ),
       );
       if (!ok) return;
+    } else if (Number(ride.cancel_fee_now ?? 0) > 0) {
+      const ok = await new Promise<boolean>((resolve) =>
+        Alert.alert(
+          'Cancelar a corrida?',
+          `O motorista já aceitou. Se cancelar agora, será cobrada uma taxa de ${formatBrl(Number(ride.cancel_fee_now))}, somada à sua próxima corrida.`,
+          [
+            { text: 'Manter', style: 'cancel', onPress: () => resolve(false) },
+            { text: 'Cancelar corrida', style: 'destructive', onPress: () => resolve(true) },
+          ],
+        ),
+      );
+      if (!ok) return;
     }
     setLoading(true);
     try {
