@@ -41,6 +41,7 @@ class Driver extends Model
         'payout_pix_key',
         'payout_pix_key_type',
         'has_card_machine',
+        'accepts_needs',
     ];
 
     protected function casts(): array
@@ -53,6 +54,7 @@ class Driver extends Model
             'cnh_ear' => 'boolean',
             'online' => 'boolean',
             'has_card_machine' => 'boolean',
+            'accepts_needs' => 'array',
             'departure_lat' => 'decimal:7',
             'departure_lng' => 'decimal:7',
             'current_lat' => 'decimal:7',

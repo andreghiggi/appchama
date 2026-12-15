@@ -27,6 +27,25 @@ class RideResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentList;
 
+    /** Aviso para a equipe: corrida agendada que ja deveria ter começado e ainda nao tem motorista. */
+    public static function getNavigationBadge(): ?string
+    {
+        $n = Ride::query()->whereNotNull('scheduled_for')->whereIn('status', ['scheduled', 'searching'])
+            ->whereNull('driver_id')->where('scheduled_for', '<=', now()->addMinutes(15))->count();
+
+        return $n > 0 ? (string) $n : null;
+    }
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        return 'danger';
+    }
+
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return 'Corridas agendadas sem motorista, perto do horário';
+    }
+
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()

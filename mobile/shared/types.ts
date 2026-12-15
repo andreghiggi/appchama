@@ -152,6 +152,7 @@ export type RidePaymentInfo = {
 };
 
 export type DriverWalletInfo = {
+  accepts_needs?: string[];
   balance_available: number;
   prepaid_balance?: number;
   prepaid_recharge_minimum?: number;

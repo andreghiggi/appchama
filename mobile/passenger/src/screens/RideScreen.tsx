@@ -16,6 +16,7 @@ import { mensagemPassageiro } from '../../../shared/navegacao';
 import { AppMap, AppMarker, AppRoute } from '../../../shared/SimpleMap';
 import { theme } from '../../../shared/theme';
 import { AdicionaisPassageiro } from '../../../shared/AdicionaisCorrida';
+import { rotuloNecessidade } from '../../../shared/necessidades';
 import EsperaContador from '../../../shared/EsperaContador';
 import AcoesCorrida from '../../../shared/AcoesCorrida';
 import type { Ride } from '../../../shared/types';
@@ -284,6 +285,12 @@ export default function RideScreen({ ride: initial, onFinish, onCompleted, onAwa
             </Text>
           </View>
         )}
+
+        {noDrivers && (ride.needs?.length ?? 0) > 0 ? (
+          <Text style={styles.headSub}>
+            Nenhum motorista online atende: {ride.needs!.map(rotuloNecessidade).join(', ')}. Tente de novo sem essa opção ou mais tarde.
+          </Text>
+        ) : null}
 
         {hasDriver && !canceled ? (
           <View style={styles.driverRow}>

@@ -207,7 +207,30 @@ class RideService
             );
         }
 
+        $this->avisarQuemViaja($ride->fresh());
+
         return $ride->fresh(self::RIDE_RELATIONS);
+    }
+
+    /** Corrida pedida para outra pessoa: manda a ela o link de acompanhamento (SMS) assim que um motorista aceita. */
+    private function avisarQuemViaja(Ride $ride): void
+    {
+        if (! $ride->rider_phone || $ride->rider_notified_at) {
+            return;
+        }
+        try {
+            if (! $ride->share_token) {
+                $ride->forceFill(['share_token' => \Illuminate\Support\Str::random(32)])->save();
+            }
+            $quem = trim((string) ($ride->passenger?->name ?? 'Alguém'));
+            app(\App\Domains\Auth\Services\SmsGateway::class)->send(
+                (string) $ride->rider_phone,
+                "Vai de 55: {$quem} pediu uma corrida para você. Acompanhe o motorista em ".url('/t/'.$ride->share_token),
+            );
+            $ride->forceFill(['rider_notified_at' => now()])->save();
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Link de quem viaja nao enviado: '.$e->getMessage());
+        }
     }
 
     public function decline(Ride $ride, User $driver): void

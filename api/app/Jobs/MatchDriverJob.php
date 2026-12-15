@@ -235,6 +235,9 @@ class MatchDriverJob implements ShouldQueue
             if ($exigeMaquininha && ! $driver->has_card_machine) {
                 return false;
             }
+            if (! empty($ride->needs) && array_diff((array) $ride->needs, (array) ($driver->accepts_needs ?? [])) !== []) {
+                return false; // a corrida pede bagagem/pet/cadeirinha/etc. e este motorista nao atende
+            }
             if ($ride->pay_preference === 'direct_pix' && blank($driver->payout_pix_key)) {
                 return false; // Pix direto precisa da chave do motorista para gerar o QR
             }

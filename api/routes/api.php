@@ -79,6 +79,7 @@ Route::prefix('v1')->middleware(['tenant'])->group(function () {
         Route::get('/drivers/offers', [DriverController::class, 'pendingOffer']);
         Route::get('/drivers/wallet', [DriverWalletController::class, 'show']);
         Route::put('/drivers/payout-account', [DriverWalletController::class, 'updatePayoutAccount']);
+        Route::put('/drivers/accepted-needs', [DriverWalletController::class, 'updateAcceptedNeeds']);
         Route::post('/drivers/wallet/recharges', [DriverWalletController::class, 'recharge']);
         Route::post('/drivers/withdrawals', [DriverWalletController::class, 'requestWithdrawal']);
         Route::get('/drivers/withdrawals', [DriverWalletController::class, 'listWithdrawals']);
