@@ -373,7 +373,9 @@ export const api = {
   setDriverPref: (rideId: string, kind: 'favorite' | 'blocked' | 'none') =>
     request<{ kind: string }>(`/rides/${rideId}/driver-pref`, { method: 'POST', body: JSON.stringify({ kind }) }),
   earningsChart: (days = 14) =>
-    request<{ days: { date: string; rides: number; net: number }[]; total: number }>(`/drivers/earnings-chart?days=${days}`),
+    request<{ days: { date: string; rides: number; net: number; km?: number }[]; total: number; km?: number; rides?: number; per_km?: number }>(`/drivers/earnings-chart?days=${days}`),
+  setAcceptedNeeds: (needs: string[]) =>
+    request<{ accepts_needs: string[] }>('/drivers/accepted-needs', { method: 'PUT', body: JSON.stringify({ needs }) }),
   validateCoupon: (code: string, fare: number, cityId?: string) =>
     request<{ code: string; discount: number; pay: number; description?: string | null }>('/coupons/validate', { method: 'POST', body: JSON.stringify({ code, fare, city_id: cityId }) }),
   getReferral: () => request<{ code: string; discount: number; already_referred: boolean }>('/referral'),

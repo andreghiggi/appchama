@@ -99,12 +99,17 @@ export default function AcoesCorrida({ rideId, papel, telefone }: Props) {
       <Pressable style={[styles.botao, styles.sos]} onPress={sos} accessibilityRole="button">
         <Text style={[styles.botaoTexto, { color: '#fff' }]}>🆘 SOS</Text>
       </Pressable>
-      <ChatModal rideId={rideId} visivel={chatAberto} onFechar={(vista) => { ultimaVista.current = vista; setNaoLidas(0); setChatAberto(false); }} />
+      <ChatModal papel={papel} rideId={rideId} visivel={chatAberto} onFechar={(vista) => { ultimaVista.current = vista; setNaoLidas(0); setChatAberto(false); }} />
     </View>
   );
 }
 
-function ChatModal({ rideId, visivel, onFechar }: { rideId: string; visivel: boolean; onFechar: (ultimoId: string | null) => void }) {
+const FRASES: Record<'passenger' | 'driver', string[]> = {
+  passenger: ['Estou no portão', 'Estou saindo agora', 'Pode esperar um minuto?', 'Estou de camisa azul'],
+  driver: ['Cheguei', 'Estou na frente', 'Chego em 2 minutos', 'Não encontro você, onde está?'],
+};
+
+function ChatModal({ rideId, visivel, onFechar, papel }: { rideId: string; visivel: boolean; onFechar: (ultimoId: string | null) => void; papel: 'passenger' | 'driver' }) {
   const [msgs, setMsgs] = useState<RideMessage[]>([]);
   const [texto, setTexto] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -125,8 +130,8 @@ function ChatModal({ rideId, visivel, onFechar }: { rideId: string; visivel: boo
     return () => clearInterval(t);
   }, [visivel, carregar]);
 
-  const enviar = async () => {
-    const corpo = texto.trim();
+  const enviar = async (rapida?: string) => {
+    const corpo = (rapida ?? texto).trim();
     if (!corpo) return;
     setEnviando(true);
     try {
@@ -161,9 +166,16 @@ function ChatModal({ rideId, visivel, onFechar }: { rideId: string; visivel: boo
             </View>
           )}
         />
+        <View style={styles.frasesLinha}>
+          {FRASES[papel].map((f) => (
+            <Pressable key={f} style={styles.fraseChip} onPress={() => enviar(f)} disabled={enviando}>
+              <Text style={styles.fraseTexto}>{f}</Text>
+            </Pressable>
+          ))}
+        </View>
         <View style={styles.entrada}>
           <TextInput style={styles.campo} value={texto} onChangeText={setTexto} placeholder="Escreva uma mensagem" placeholderTextColor="#8A93A0" maxLength={500} multiline />
-          <Pressable style={styles.enviar} onPress={enviar} disabled={enviando}>
+          <Pressable style={styles.enviar} onPress={() => enviar()} disabled={enviando}>
             {enviando ? <ActivityIndicator color={theme.ink} /> : <Text style={styles.enviarTexto}>Enviar</Text>}
           </Pressable>
         </View>
@@ -181,6 +193,9 @@ const styles = StyleSheet.create({
   chatTopo: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: theme.line },
   chatTitulo: { fontSize: 18, fontWeight: '700', color: theme.ink },
   fechar: { color: theme.ink, fontWeight: '700' },
+  frasesLinha: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 12, paddingBottom: 6 },
+  fraseChip: { backgroundColor: theme.paper, borderWidth: 1, borderColor: theme.line, borderRadius: 16, paddingHorizontal: 10, paddingVertical: 6 },
+  fraseTexto: { fontSize: 12, color: theme.ink, fontWeight: '600' },
   vazio: { textAlign: 'center', color: theme.textSecondary, marginTop: 40 },
   bolha: { maxWidth: '80%', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8 },
   minha: { alignSelf: 'flex-end', backgroundColor: theme.amber },

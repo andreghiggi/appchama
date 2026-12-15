@@ -13,6 +13,11 @@ class RideMessage extends Model
 
     protected $fillable = ['tenant_id', 'ride_id', 'sender_id', 'body', 'read_at'];
 
+    public function sender(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'sender_id')->withoutGlobalScopes();
+    }
+
     protected function casts(): array
     {
         return ['read_at' => 'datetime'];

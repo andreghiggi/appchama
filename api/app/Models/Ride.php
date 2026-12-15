@@ -39,6 +39,8 @@ class Ride extends Model
         'scheduled_for',
         'prepaid',
         'cancel_debt_amount',
+        'reminded_at',
+        'rider_notified_at',
         'cancel_fee_charged',
         'coupon_id',
         'company_id',

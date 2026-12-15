@@ -32,6 +32,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('payments:expire-stale')->daily();
         $schedule->command('rides:close-abandoned')->everyTenMinutes();
         $schedule->command('rides:activate-scheduled')->everyMinute();
+        $schedule->command('rides:remind-scheduled')->everyMinute();
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->render(function (InvalidArgumentException $e, Request $request) {
