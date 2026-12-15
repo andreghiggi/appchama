@@ -61,6 +61,9 @@ class ManagePaymentSettings extends Page
             'withdraw_extra_fee' => (float) ($tenant->withdraw_extra_fee ?? 2),
             'prepay_km' => (int) ($tenant->prepay_km ?? 100),
             'prepay_cancel_fee' => (float) ($tenant->prepay_cancel_fee ?? 10),
+            'cancel_fee_enabled' => (bool) ($tenant->cancel_fee_enabled ?? false),
+            'cancel_fee_amount' => (float) ($tenant->cancel_fee_amount ?? 5),
+            'cancel_fee_grace_min' => (int) ($tenant->cancel_fee_grace_min ?? 2),
             'referral_discount' => (float) ($tenant->referral_discount ?? 5),
             'payment_pix' => (bool) ($methods['pix'] ?? true),
             'payment_credit_card' => (bool) ($methods['credit_card'] ?? true),
@@ -114,6 +117,9 @@ class ManagePaymentSettings extends Page
                 'withdraw_extra_fee' => $isPlatform ? max(0, (float) ($data['withdraw_extra_fee'] ?? 2)) : $tenant->withdraw_extra_fee,
                 'prepay_km' => $isPlatform ? max(0, (int) ($data['prepay_km'] ?? 100)) : $tenant->prepay_km,
                 'prepay_cancel_fee' => $isPlatform ? max(0, (float) ($data['prepay_cancel_fee'] ?? 10)) : $tenant->prepay_cancel_fee,
+                'cancel_fee_enabled' => $isPlatform ? (bool) ($data['cancel_fee_enabled'] ?? false) : $tenant->cancel_fee_enabled,
+                'cancel_fee_amount' => $isPlatform ? max(0, (float) ($data['cancel_fee_amount'] ?? 5)) : $tenant->cancel_fee_amount,
+                'cancel_fee_grace_min' => $isPlatform ? max(0, min(30, (int) ($data['cancel_fee_grace_min'] ?? 2))) : $tenant->cancel_fee_grace_min,
                 'referral_discount' => $isPlatform ? max(0, (float) ($data['referral_discount'] ?? 5)) : $tenant->referral_discount,
                 'payment_methods_enabled' => $isPlatform
                     ? [
@@ -276,6 +282,24 @@ class ManagePaymentSettings extends Page
                         ->step(0.01)
                         ->suffix('R$')
                         ->helperText('Só vale para corrida paga antes. Avisada ao passageiro antes do pagamento. Cancelando antes de o motorista sair, devolve tudo.'),
+                    Toggle::make('cancel_fee_enabled')
+                        ->label('Cobrar taxa de cancelamento da corrida comum')
+                        ->disabled(fn (): bool => ! auth()->user()?->is_platform_admin)
+                        ->helperText('Desligada por padrão. Se o passageiro cancelar depois de o motorista aceitar (passada a tolerância) ou com o motorista já no local, a taxa vira dívida dele e é somada na próxima corrida.'),
+                    TextInput::make('cancel_fee_amount')
+                        ->label('Valor da taxa de cancelamento (R$)')
+                        ->disabled(fn (): bool => ! auth()->user()?->is_platform_admin)
+                        ->numeric()
+                        ->minValue(0)
+                        ->step(0.01)
+                        ->suffix('R$'),
+                    TextInput::make('cancel_fee_grace_min')
+                        ->label('Tolerância sem cobrar (minutos depois de o motorista aceitar)')
+                        ->disabled(fn (): bool => ! auth()->user()?->is_platform_admin)
+                        ->numeric()
+                        ->minValue(0)
+                        ->maxValue(30)
+                        ->suffix('min'),
                     TextInput::make('withdraw_extra_fee')
                         ->label('Taxa do saque extra (R$)')
                         ->disabled(fn (): bool => ! auth()->user()?->is_platform_admin)
@@ -361,6 +385,9 @@ class ManagePaymentSettings extends Page
             'withdraw_extra_fee' => (float) ($tenant->withdraw_extra_fee ?? 2),
             'prepay_km' => (int) ($tenant->prepay_km ?? 100),
             'prepay_cancel_fee' => (float) ($tenant->prepay_cancel_fee ?? 10),
+            'cancel_fee_enabled' => (bool) ($tenant->cancel_fee_enabled ?? false),
+            'cancel_fee_amount' => (float) ($tenant->cancel_fee_amount ?? 5),
+            'cancel_fee_grace_min' => (int) ($tenant->cancel_fee_grace_min ?? 2),
             'referral_discount' => (float) ($tenant->referral_discount ?? 5),
             'payment_pix' => true,
             'payment_credit_card' => true,
@@ -430,6 +457,9 @@ class ManagePaymentSettings extends Page
             'withdraw_extra_fee' => (float) ($tenant->withdraw_extra_fee ?? 2),
             'prepay_km' => (int) ($tenant->prepay_km ?? 100),
             'prepay_cancel_fee' => (float) ($tenant->prepay_cancel_fee ?? 10),
+            'cancel_fee_enabled' => (bool) ($tenant->cancel_fee_enabled ?? false),
+            'cancel_fee_amount' => (float) ($tenant->cancel_fee_amount ?? 5),
+            'cancel_fee_grace_min' => (int) ($tenant->cancel_fee_grace_min ?? 2),
             'referral_discount' => (float) ($tenant->referral_discount ?? 5),
             'payment_pix' => (bool) ($methods['pix'] ?? true),
             'payment_credit_card' => (bool) ($methods['credit_card'] ?? true),

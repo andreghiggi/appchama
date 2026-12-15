@@ -291,6 +291,9 @@ export const api = {
       prepaid?: boolean;
       prepay_km?: number;
       prepay_cancel_fee?: number;
+      cancel_debt?: number;
+      cancel_fee_amount?: number;
+      cancel_fee_grace_min?: number;
       polyline: string | null;
       coordinates: Array<{ latitude: number; longitude: number }>;
     }>('/rides/estimate?' + new URLSearchParams({

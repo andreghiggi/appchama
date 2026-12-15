@@ -326,7 +326,12 @@ class RideTrackingService
             'ratings',
         ]);
 
-        return array_merge($ride->toArray(), $this->forRide($ride));
+        // taxa que o passageiro pagaria se cancelasse agora (so corrida comum, regra ligada)
+        $taxaAgora = $ride->tenant_id
+            ? app(\App\Domains\Payments\Services\CancelFeeService::class)->taxaDevida($ride, \App\Models\Tenant::query()->find($ride->tenant_id) ?? new \App\Models\Tenant, (string) $ride->status)
+            : 0.0;
+
+        return array_merge($ride->toArray(), $this->forRide($ride), ['cancel_fee_now' => $taxaAgora]);
     }
 
     /**

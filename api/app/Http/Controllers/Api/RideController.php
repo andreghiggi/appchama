@@ -153,6 +153,10 @@ class RideController extends Controller
         $estimate['prepaid'] = $tenant ? $prepago->exige($tenant, (float) ($estimate['distance_km'] ?? 0)) : false;
         $estimate['prepay_km'] = $tenant ? $prepago->limiteKm($tenant) : 0;
         $estimate['prepay_cancel_fee'] = $tenant ? $prepago->taxaCancelamento($tenant) : 0;
+        $cancelFee = app(\App\Domains\Payments\Services\CancelFeeService::class);
+        $estimate['cancel_debt'] = $cancelFee->divida($request->user()); // taxa de cancelamento anterior, somada ao pedir
+        $estimate['cancel_fee_amount'] = $cancelFee->ativa($tenant) ? round((float) $tenant->cancel_fee_amount, 2) : 0;
+        $estimate['cancel_fee_grace_min'] = (int) ($tenant->cancel_fee_grace_min ?? 2);
 
         return response()->json($estimate);
     }

@@ -28,7 +28,7 @@ class Tenant extends Model
         'fee_primary_pct',
         'withdraw_min_amount',
         'withdraw_free_per_week',
-        'withdraw_extra_fee', 'prepay_km', 'prepay_cancel_fee', 'referral_discount',
+        'withdraw_extra_fee', 'prepay_km', 'prepay_cancel_fee', 'referral_discount', 'cancel_fee_enabled', 'cancel_fee_amount', 'cancel_fee_grace_min',
         'payment_methods_enabled',
     ];
 

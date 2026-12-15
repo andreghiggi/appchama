@@ -151,6 +151,7 @@ export default function HomeScreen({ onRideActive }: Props) {
       Alert.alert('Cupom', e instanceof Error ? e.message : 'Cupom inválido.');
     }
   };
+  const [dividaCancel, setDividaCancel] = useState(0);
   const [prepago, setPrepago] = useState<{ km: number; fee: number } | null>(null);
   const [needs, setNeeds] = useState<string[]>([]);
   const [outraPessoa, setOutraPessoa] = useState(false);
@@ -573,6 +574,7 @@ export default function HomeScreen({ onRideActive }: Props) {
             : buildRoutePoints(origin, destinationPoint),
         });
         setEstimateError(null);
+        setDividaCancel(estimate.cancel_debt ?? 0);
         setPrepago(estimate.prepaid ? { km: estimate.prepay_km ?? 100, fee: estimate.prepay_cancel_fee ?? 0 } : null);
         if (estimate.prepaid) setPayPref('app');
       } catch (e: unknown) {
@@ -987,6 +989,9 @@ export default function HomeScreen({ onRideActive }: Props) {
             </View>
             <Text style={styles.fareValue}>{formatBrl(fareEstimate.fare)}</Text>
           </View>
+        ) : null}
+        {fareEstimate && fareEstimate.fare > 0 && dividaCancel > 0 && payPref !== 'company' ? (
+          <Text style={styles.payChipText}>+ {formatBrl(dividaCancel)} de taxa de cancelamento anterior (somada a esta corrida). Total: {formatBrl(fareEstimate.fare + dividaCancel)}</Text>
         ) : null}
         <Pressable style={styles.button} onPress={requestRide} disabled={loading || Boolean(areaError)}>
           {loading ? (

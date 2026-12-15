@@ -77,6 +77,9 @@ class RideService
             abort_if($agendada->gt(now()->addDays(7)), 422, 'Dá para agendar no máximo 7 dias à frente.');
         }
 
+        // taxa de cancelamento de corrida anterior entra na tarifa (so quando a corrida e paga pelo app/direto, nunca pela empresa)
+        $dividaCancel = app(\App\Domains\Payments\Services\CancelFeeService::class)->somarNaCorrida($passenger, ! $empresa);
+
         $ride = Ride::query()->create([
             'tenant_id' => $passenger->tenant_id,
             'city_id' => $city->id,
@@ -101,7 +104,8 @@ class RideService
             'stops' => $stops === [] ? null : $stops,
             'stops_count' => $estimate['stops_count'],
             'stops_fee' => $estimate['stops_fee'],
-            'estimated_fare' => $estimate['estimated_fare'],
+            'estimated_fare' => round((float) $estimate['estimated_fare'] + $dividaCancel, 2),
+            'cancel_debt_amount' => $dividaCancel,
             'distance_km' => $estimate['distance_km'],
             'requested_at' => now(),
         ]);
@@ -329,6 +333,7 @@ class RideService
     public function cancel(Ride $ride, User $user, ?string $reason = null): Ride
     {
         $status = $user->isDriver() ? 'canceled_by_driver' : 'canceled_by_passenger';
+        $statusAntes = (string) $ride->status;
 
         // Motorista cancelou antes de iniciar a viagem: a corrida do passageiro NÃO morre,
         // volta a procurar outro motorista (sem repetir quem cancelou), como no Uber.
@@ -355,6 +360,11 @@ class RideService
         }
 
         app(\App\Domains\Payments\Services\CouponService::class)->liberar($ride);
+
+        // taxa de cancelamento da corrida comum (so passageiro cancelando com motorista ja designado)
+        if (! $user->isDriver()) {
+            app(\App\Domains\Payments\Services\CancelFeeService::class)->cobrar($ride, $statusAntes);
+        }
 
         // Corrida longa ja paga: devolve tudo, ou tudo menos a taxa se o motorista ja tinha saido
         if ($ride->prepaid && ! $user->isDriver()) {
@@ -457,6 +467,9 @@ class RideService
             }
 
             $locked->update(array_merge(['status' => $status], $extra));
+            if (in_array($status, ['canceled_by_passenger', 'canceled_by_driver', 'no_drivers_available'], true)) {
+                app(\App\Domains\Payments\Services\CancelFeeService::class)->devolverDivida($locked);
+            }
             event(new RideStatusChanged($locked->fresh()));
         });
     }
