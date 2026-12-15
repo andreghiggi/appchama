@@ -33,6 +33,7 @@ class DriverWalletController extends Controller
             'payout_pix_key' => $driver->payout_pix_key,
             'payout_pix_key_type' => $driver->payout_pix_key_type,
             'has_card_machine' => (bool) $driver->has_card_machine,
+            'accepts_needs' => array_values((array) ($driver->accepts_needs ?? [])),
             'withdraw_quote' => $this->withdrawalService->quote($driver, Tenant::query()->findOrFail($driver->user->tenant_id)),
             'needs_cpf' => blank($request->user()->cpf),
         ]);
@@ -56,6 +57,17 @@ class DriverWalletController extends Controller
         ]);
 
         return response()->json(['message' => 'Chave Pix atualizada.']);
+    }
+
+    /** O que o motorista atende (bagagem, pet, cadeirinha, acessibilidade, ar). Corrida com essas necessidades so chega a quem atende. */
+    public function updateAcceptedNeeds(Request $request): JsonResponse
+    {
+        $driver = $request->user()->driver;
+        abort_unless($driver, 403);
+        $data = $request->validate(['needs' => 'present|array|max:5', 'needs.*' => 'string|in:bagagem,pet,cadeirinha,acessivel,ar']);
+        $driver->update(['accepts_needs' => array_values(array_unique($data['needs']))]);
+
+        return response()->json(['accepts_needs' => $driver->accepts_needs]);
     }
 
     public function recharge(Request $request): JsonResponse
@@ -122,17 +134,20 @@ class DriverWalletController extends Controller
 
         $linhas = \App\Models\Ride::query()
             ->where('driver_id', $driver->user_id)->where('status', 'completed')->where('completed_at', '>=', $inicio->copy()->utc())
-            ->get(['completed_at', 'driver_net_amount', 'final_fare', 'estimated_fare'])
+            ->get(['completed_at', 'driver_net_amount', 'final_fare', 'estimated_fare', 'distance_km'])
             ->groupBy(fn ($r) => $r->completed_at->timezone('America/Sao_Paulo')->format('Y-m-d'));
 
         $out = [];
         for ($i = 0; $i < $dias; $i++) {
             $dia = $inicio->copy()->addDays($i)->format('Y-m-d');
             $rs = $linhas[$dia] ?? collect();
-            $out[] = ['date' => $dia, 'rides' => $rs->count(), 'net' => round((float) $rs->sum(fn ($r) => (float) ($r->driver_net_amount ?? $r->final_fare ?? $r->estimated_fare)), 2)];
+            $out[] = ['date' => $dia, 'rides' => $rs->count(), 'net' => round((float) $rs->sum(fn ($r) => (float) ($r->driver_net_amount ?? $r->final_fare ?? $r->estimated_fare)), 2), 'km' => round((float) $rs->sum(fn ($r) => (float) $r->distance_km), 1)];
         }
 
-        return response()->json(['days' => $out, 'total' => round(array_sum(array_column($out, 'net')), 2)]);
+        $totalKm = round(array_sum(array_column($out, 'km')), 1);
+        $total = round(array_sum(array_column($out, 'net')), 2);
+
+        return response()->json(['days' => $out, 'total' => $total, 'km' => $totalKm, 'rides' => array_sum(array_column($out, 'rides')), 'per_km' => $totalKm > 0 ? round($total / $totalKm, 2) : 0]);
     }
 
     public function listWithdrawals(Request $request): JsonResponse

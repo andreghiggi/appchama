@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { api } from '../../../shared/api';
 import { formatBrl } from '../../../shared/fare';
+import { NECESSIDADES } from '../../../shared/necessidades';
 import { theme } from '../../../shared/theme';
 import type { DriverWithdrawal } from '../../../shared/types';
 
@@ -50,9 +51,10 @@ export default function WalletScreen({ onBack }: Props) {
     payout_pix_key?: string | null;
     payout_pix_key_type?: string | null;
     has_card_machine?: boolean;
+    accepts_needs?: string[];
     withdraw_quote?: { minimum: number; free_per_week: number; used_this_week: number; free_left: number; fee: number };
   } | null>(null);
-  const [grafico, setGrafico] = useState<{ days: { date: string; rides: number; net: number }[]; total: number } | null>(null);
+  const [grafico, setGrafico] = useState<{ days: { date: string; rides: number; net: number }[]; total: number; km?: number; rides?: number; per_km?: number } | null>(null);
   useEffect(() => {
     api.earningsChart(14).then(setGrafico).catch(() => undefined);
   }, []);
@@ -307,10 +309,38 @@ export default function WalletScreen({ onBack }: Props) {
         <Text style={styles.btnSecondaryText}>{wallet?.has_card_machine ? '✓ Tenho maquininha (toque para desligar)' : 'Tenho maquininha de cartão (receber corridas na maquininha)'}</Text>
       </Pressable>
 
+      <View style={{ marginVertical: 8 }}>
+        <Text style={styles.sectionTitle}>O que eu atendo</Text>
+        <Text style={styles.hint}>Corridas que pedem bagagem, pet, cadeirinha, acessibilidade ou ar só chegam para quem marcar aqui.</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+          {NECESSIDADES.map((n) => {
+            const on = (wallet?.accepts_needs ?? []).includes(n.id);
+            return (
+              <Pressable
+                key={n.id}
+                style={[styles.btnSecondary, { paddingHorizontal: 10 }, on && { backgroundColor: theme.amber }]}
+                onPress={async () => {
+                  const atual = wallet?.accepts_needs ?? [];
+                  const novo = on ? atual.filter((x) => x !== n.id) : [...atual, n.id];
+                  try {
+                    await api.setAcceptedNeeds(novo);
+                    await load();
+                  } catch (e: unknown) {
+                    Alert.alert('Erro', e instanceof Error ? e.message : 'Tente de novo.');
+                  }
+                }}
+              >
+                <Text style={styles.btnSecondaryText}>{on ? '✓ ' : ''}{n.rotulo}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
       {grafico ? (
         <View style={{ marginVertical: 8 }}>
           <Text style={styles.sectionTitle}>Seus ganhos (14 dias)</Text>
-          <Text style={styles.hint}>Total: {formatBrl(grafico.total)}</Text>
+          <Text style={styles.hint}>Total: {formatBrl(grafico.total)} em {grafico.rides ?? 0} corridas{grafico.km ? ` · ${grafico.km.toFixed(0)} km · ${formatBrl(grafico.per_km ?? 0)} por km` : ''}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 90, gap: 3, marginTop: 6 }}>
             {grafico.days.map((d) => {
               const max = Math.max(1, ...grafico.days.map((x) => x.net));
