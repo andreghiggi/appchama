@@ -104,6 +104,9 @@ export type Ride = {
   driver_location?: { latitude: ApiNumber; longitude: ApiNumber };
   driver_distance_km?: ApiNumber;
   driver_eta_min?: ApiNumber | null;
+  /** Taxa que seria cobrada se o passageiro cancelar agora (0 = cancela de graça). */
+  cancel_fee_now?: ApiNumber | null;
+  cancel_debt_amount?: ApiNumber | null;
   trip_duration_min?: ApiNumber | null;
   route_phase?: string;
   route_coordinates?: Array<{ latitude: ApiNumber; longitude: ApiNumber }>;
