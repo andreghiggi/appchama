@@ -209,7 +209,9 @@ export default function PaymentScreen({ ride: initial, onPaid, onCanceled }: Pro
 
       {info?.test_mode ? (
         <Text style={styles.testeAviso}>
-          Pagamentos em modo de teste: o Pix e o cartão reais ainda não concluem. Para testar a corrida, use "Pagar ao motorista".
+          {antecipado
+            ? 'O pagamento pelo app ainda não está disponível, e corrida longa precisa ser paga antes. Cancele esta corrida ou fale com o suporte.'
+            : 'Pagamentos em modo de teste: o Pix e o cartão reais ainda não concluem. Para testar a corrida, use "Pagar ao motorista".'}
         </Text>
       ) : null}
 
