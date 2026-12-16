@@ -331,7 +331,26 @@ class RideTrackingService
             ? app(\App\Domains\Payments\Services\CancelFeeService::class)->taxaDevida($ride, \App\Models\Tenant::query()->find($ride->tenant_id) ?? new \App\Models\Tenant, (string) $ride->status)
             : 0.0;
 
-        return array_merge($ride->toArray(), $this->forRide($ride), ['cancel_fee_now' => $taxaAgora]);
+        $dados = array_merge($ride->toArray(), $this->forRide($ride), ['cancel_fee_now' => $taxaAgora]);
+
+        return $this->telefonesVisiveis($ride) ? $dados : $this->semTelefones($dados);
+    }
+
+    /** Telefone de um para o outro so durante a corrida e por 1 hora depois de concluida (a mesma janela do chat). */
+    private function telefonesVisiveis(Ride $ride): bool
+    {
+        if (in_array($ride->status, ['scheduled', 'requested', 'searching', 'accepted', 'driver_arrived', 'in_progress', 'awaiting_payment'], true)) {
+            return true;
+        }
+
+        return $ride->status === 'completed' && $ride->completed_at && $ride->completed_at->gt(now()->subHour());
+    }
+
+    private function semTelefones(array $dados): array
+    {
+        unset($dados['passenger']['phone'], $dados['driver']['user']['phone'], $dados['rider_phone']);
+
+        return $dados;
     }
 
     /**
