@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { api } from './api';
 import { formatBrl } from './fare';
 import { theme } from './theme';
@@ -136,6 +136,7 @@ export function AdicionaisMotorista({ rideId, status }: { rideId: string; status
   };
 
   const enviar = async () => {
+    Keyboard.dismiss();
     const n = Number(valor.replace(/\./g, '').replace(',', '.'));
     if (!motivo) return setErro('Escolha o motivo.');
     if (!Number.isFinite(n) || n < 1) return setErro('Informe o valor (mínimo R$ 1,00).');
@@ -161,6 +162,17 @@ export function AdicionaisMotorista({ rideId, status }: { rideId: string; status
       .then(() => carregar())
       .catch((err) => Alert.alert('Não foi possível desfazer', err instanceof Error ? err.message : 'Tente de novo.'));
   };
+
+  // o teclado numérico do iPhone não tem tecla de fechar
+  const [teclado, setTeclado] = useState(false);
+  useEffect(() => {
+    const abriu = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setTeclado(true));
+    const fechou = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setTeclado(false));
+    return () => {
+      abriu.remove();
+      fechou.remove();
+    };
+  }, []);
 
   if (!emViagem && lista.length === 0) return null;
 
@@ -192,8 +204,9 @@ export function AdicionaisMotorista({ rideId, status }: { rideId: string; status
       ) : null}
 
       <Modal visible={aberto} transparent animationType="fade" onRequestClose={fechar}>
-        <View style={estilos.fundo}>
+        <KeyboardAvoidingView style={estilos.fundo} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <View style={estilos.caixa}>
+          <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" bounces={false}>
             <Text style={estilos.caixaTitulo}>Cobrar adicional</Text>
             <Text style={estilos.caixaSub}>
               Use quando o passageiro pedir uma parada, para esperar ou andar mais um pouco. Ele precisa concordar. O valor é recebido direto
@@ -201,7 +214,10 @@ export function AdicionaisMotorista({ rideId, status }: { rideId: string; status
             </Text>
             <View style={estilos.chips}>
               {MOTIVOS.map((m) => (
-                <Pressable key={m.id} onPress={() => setMotivo(m.id)} style={[estilos.chip, motivo === m.id && estilos.chipAtivo]}>
+                <Pressable key={m.id} onPress={() => {
+                  setMotivo(m.id);
+                  setErro(null);
+                }} style={[estilos.chip, motivo === m.id && estilos.chipAtivo]}>
                   <Text style={[estilos.chipTxt, motivo === m.id && estilos.chipTxtAtivo]}>{m.rotulo}</Text>
                 </Pressable>
               ))}
@@ -222,6 +238,11 @@ export function AdicionaisMotorista({ rideId, status }: { rideId: string; status
               placeholderTextColor={theme.textMuted}
               maxLength={120}
             />
+            {teclado ? (
+              <Pressable style={estilos.fecharTeclado} onPress={() => Keyboard.dismiss()} hitSlop={8}>
+                <Text style={estilos.fecharTecladoTxt}>Fechar teclado</Text>
+              </Pressable>
+            ) : null}
             {erro ? <Text style={estilos.erro}>{erro}</Text> : null}
             <View style={estilos.linhaBotoes}>
               <Pressable style={estilos.btnNao} onPress={fechar}>
@@ -231,8 +252,9 @@ export function AdicionaisMotorista({ rideId, status }: { rideId: string; status
                 {enviando ? <ActivityIndicator color={theme.ink} /> : <Text style={estilos.btnSimTxt}>Enviar ao passageiro</Text>}
               </Pressable>
             </View>
+          </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -260,7 +282,9 @@ const estilos = StyleSheet.create({
   desfazer: { color: theme.danger, fontWeight: '700' },
   receber: { marginTop: 8, fontWeight: '700', color: theme.ink },
   fundo: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 },
-  caixa: { backgroundColor: theme.paper, borderRadius: 16, padding: 18 },
+  caixa: { backgroundColor: theme.paper, borderRadius: 16, padding: 18, maxHeight: '100%', flexShrink: 1 },
+  fecharTeclado: { alignSelf: 'flex-end', paddingTop: 10 },
+  fecharTecladoTxt: { color: theme.ink, fontWeight: '700', textDecorationLine: 'underline' },
   caixaTitulo: { fontSize: 20, fontWeight: '800', color: theme.ink },
   caixaSub: { color: theme.textSecondary, marginTop: 6, marginBottom: 12, lineHeight: 19 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
