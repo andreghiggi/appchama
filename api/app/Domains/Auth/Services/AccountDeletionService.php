@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Storage;
  */
 class AccountDeletionService
 {
-    private const CORRIDA_ABERTA = ['requested', 'searching', 'accepted', 'driver_arrived', 'in_progress', 'awaiting_payment'];
+    private const CORRIDA_ABERTA = ['scheduled', 'requested', 'searching', 'accepted', 'driver_arrived', 'in_progress', 'awaiting_payment'];
 
     public function excluir(User $user): void
     {
@@ -30,7 +30,7 @@ class AccountDeletionService
         abort_if(
             Ride::query()->where($coluna, $user->id)->whereIn('status', self::CORRIDA_ABERTA)->exists(),
             422,
-            'Você tem uma corrida em andamento ou aguardando pagamento. Termine antes de excluir a conta.',
+            'Você tem uma corrida agendada, em andamento ou aguardando pagamento. Termine ou cancele antes de excluir a conta.',
         );
 
         if ($user->role === 'driver') {
@@ -91,6 +91,8 @@ class AccountDeletionService
                 'home_lat' => null,
                 'home_lng' => null,
                 'asaas_customer_id' => null,
+                'emergency_name' => null,
+                'emergency_phone' => null,
                 'remember_token' => null,
                 'status' => 'blocked',
             ])->save();
