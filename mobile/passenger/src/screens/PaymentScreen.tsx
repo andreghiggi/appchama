@@ -22,6 +22,7 @@ import { AdicionaisPassageiro } from '../../../shared/AdicionaisCorrida';
 type Props = {
   ride: Ride;
   onPaid: (ride: Ride) => void;
+  onCanceled?: () => void;
 };
 
 const DIRETO_ROTULO: Record<DirectMethod, string> = {
@@ -30,7 +31,7 @@ const DIRETO_ROTULO: Record<DirectMethod, string> = {
   card_machine: 'Cartão na maquininha do motorista',
 };
 
-export default function PaymentScreen({ ride: initial, onPaid }: Props) {
+export default function PaymentScreen({ ride: initial, onPaid, onCanceled }: Props) {
   const { user, updateUser } = useAuth();
   const [ride, setRide] = useState(initial);
   const [info, setInfo] = useState<RidePaymentInfo | null>(null);
@@ -46,6 +47,10 @@ export default function PaymentScreen({ ride: initial, onPaid }: Props) {
     try {
       const data = await api.getRidePayment(ride.id);
       setInfo(data);
+      if (data.status?.startsWith('canceled')) {
+        onCanceled?.();
+        return;
+      }
       if (data.payment_status === 'paid' || data.status === 'completed') {
         const updated = await api.getRide(ride.id);
         setRide(updated);
@@ -135,6 +140,24 @@ export default function PaymentScreen({ ride: initial, onPaid }: Props) {
     else await Linking.openURL(info.checkout_url).catch(() => undefined);
   };
 
+  // corrida longa: paga antes de o motorista sair; o passageiro precisa poder desistir daqui
+  const antecipado = Boolean(ride.prepaid) && info?.status !== 'awaiting_payment' && info?.payment_status !== 'paid';
+  const desistir = () => {
+    Alert.alert('Cancelar a corrida?', 'Esta corrida ainda não foi paga e será cancelada.', [
+      { text: 'Voltar', style: 'cancel' },
+      {
+        text: 'Cancelar corrida',
+        style: 'destructive',
+        onPress: () => {
+          api
+            .cancelRide(ride.id, 'Cancelado pelo passageiro')
+            .then(() => onCanceled?.())
+            .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Não foi possível cancelar'));
+        },
+      },
+    ]);
+  };
+
   const copyPix = async () => {
     const code = info?.pix_copy_paste;
     if (!code) return;
@@ -156,8 +179,10 @@ export default function PaymentScreen({ ride: initial, onPaid }: Props) {
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>Pagamento da corrida</Text>
-      <Text style={styles.subtitle}>Finalize o pagamento para concluir a viagem</Text>
+      <Text style={styles.title}>{antecipado ? 'Pagamento antecipado' : 'Pagamento da corrida'}</Text>
+      <Text style={styles.subtitle}>
+        {antecipado ? 'Esta é uma corrida longa. Pague agora para o motorista poder sair para buscar você.' : 'Finalize o pagamento para concluir a viagem'}
+      </Text>
 
       {mostrarForm && user ? (
         <PaymentProfileForm
@@ -184,7 +209,9 @@ export default function PaymentScreen({ ride: initial, onPaid }: Props) {
 
       {info?.test_mode ? (
         <Text style={styles.testeAviso}>
-          Pagamentos em modo de teste: o Pix e o cartão reais ainda não concluem. Para testar a corrida, use "Pagar ao motorista".
+          {antecipado
+            ? 'O pagamento pelo app ainda não está disponível, e corrida longa precisa ser paga antes. Cancele esta corrida ou fale com o suporte.'
+            : 'Pagamentos em modo de teste: o Pix e o cartão reais ainda não concluem. Para testar a corrida, use "Pagar ao motorista".'}
         </Text>
       ) : null}
 
@@ -270,6 +297,12 @@ export default function PaymentScreen({ ride: initial, onPaid }: Props) {
       ) : null}
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
+
+      {antecipado ? (
+        <Pressable style={{ marginTop: 20, padding: 12, alignItems: 'center' }} onPress={desistir}>
+          <Text style={{ color: theme.danger, fontWeight: '600' }}>Cancelar corrida</Text>
+        </Pressable>
+      ) : null}
     </ScrollView>
   );
 }

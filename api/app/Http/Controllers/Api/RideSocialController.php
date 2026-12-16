@@ -11,6 +11,7 @@ use App\Models\SosAlert;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
@@ -122,6 +123,28 @@ class RideSocialController extends Controller
         }
 
         return response()->json(['kind' => $d['kind']]);
+    }
+
+    /** Bloquear a outra pessoa desta corrida: os dois deixam de ser pareados em corridas novas. */
+    public function block(Request $request, Ride $ride): JsonResponse
+    {
+        $user = $request->user();
+        $this->exigirParticipante($ride, $user);
+        abort_unless($ride->driver_id, 422, 'Esta corrida ainda não tem motorista.');
+
+        if ($ride->passenger_id === $user->id) {
+            PassengerDriverPref::query()->updateOrCreate(
+                ['passenger_id' => $user->id, 'driver_id' => $ride->driver_id],
+                ['tenant_id' => $ride->tenant_id, 'kind' => 'blocked'],
+            );
+        } else {
+            DB::table('driver_passenger_blocks')->updateOrInsert(
+                ['driver_id' => $user->id, 'passenger_id' => $ride->passenger_id],
+                ['tenant_id' => $ride->tenant_id, 'created_at' => now(), 'updated_at' => now()],
+            );
+        }
+
+        return response()->json(['blocked' => true]);
     }
 
     public function prefs(Request $request): JsonResponse

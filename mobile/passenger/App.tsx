@@ -121,6 +121,10 @@ function MainApp() {
       <TelaSegura>
         <PaymentScreen
           ride={paymentRide}
+          onCanceled={() => {
+            setPaymentRide(null);
+            setActiveRide(null);
+          }}
           onPaid={(ride) => {
             setPaymentRide(null);
             // corrida longa paga antes de sair: volta para acompanhar a viagem

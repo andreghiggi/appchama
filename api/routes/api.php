@@ -98,6 +98,7 @@ Route::prefix('v1')->middleware(['tenant'])->group(function () {
         Route::post('/rides/{ride}/en-route', [RideController::class, 'enRoute']);
         Route::get('/driver-prefs', [\App\Http\Controllers\Api\RideSocialController::class, 'prefs']);
         Route::post('/rides/{ride}/driver-pref', [\App\Http\Controllers\Api\RideSocialController::class, 'setPref']);
+        Route::post('/rides/{ride}/block', [\App\Http\Controllers\Api\RideSocialController::class, 'block']);
         Route::get('/drivers/earnings-chart', [DriverWalletController::class, 'earningsChart']);
         Route::get('/rides/{ride}/messages', [\App\Http\Controllers\Api\RideSocialController::class, 'messages']);
         Route::post('/rides/{ride}/messages', [\App\Http\Controllers\Api\RideSocialController::class, 'sendMessage'])->middleware('throttle:60,1');

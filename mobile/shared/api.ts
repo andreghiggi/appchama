@@ -246,8 +246,8 @@ export const api = {
     }>(`/cities/nearest?${params}`);
   },
 
-  appVersion: (app: 'passenger' | 'driver') =>
-    request<{ latest: number; minimum: number }>(`/app-version?app=${app}`),
+  appVersion: (app: 'passenger' | 'driver', platform: 'android' | 'ios' = 'android') =>
+    request<{ latest: number; minimum: number }>(`/app-version?app=${app}&platform=${platform}`),
 
   searchGeocode: (q: string, lat: number, lng: number, cityId?: string) => {
     const params = new URLSearchParams({
@@ -372,6 +372,7 @@ export const api = {
   deleteSavedAddress: (id: string) => request<unknown>(`/saved-addresses/${id}`, { method: 'DELETE' }),
   setDriverPref: (rideId: string, kind: 'favorite' | 'blocked' | 'none') =>
     request<{ kind: string }>(`/rides/${rideId}/driver-pref`, { method: 'POST', body: JSON.stringify({ kind }) }),
+  blockFromRide: (rideId: string) => request<{ blocked: boolean }>(`/rides/${rideId}/block`, { method: 'POST' }),
   earningsChart: (days = 14) =>
     request<{ days: { date: string; rides: number; net: number; km?: number }[]; total: number; km?: number; rides?: number; per_km?: number }>(`/drivers/earnings-chart?days=${days}`),
   setAcceptedNeeds: (needs: string[]) =>

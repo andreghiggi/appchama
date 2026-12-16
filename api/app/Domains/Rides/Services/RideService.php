@@ -30,6 +30,29 @@ class RideService
 
     public function request(User $passenger, array $data): Ride
     {
+        if (! empty($data['scheduled_for'])) {
+            return $this->criarPedido($passenger, $data);
+        }
+
+        // uma corrida por vez: a trava segura o toque duplo (dois pedidos chegando juntos)
+        $trava = \Illuminate\Support\Facades\Cache::lock('pedido-corrida:'.$passenger->id, 30);
+        abort_unless($trava->get(), 409, 'Seu pedido de corrida já está sendo enviado. Aguarde um instante.');
+        try {
+            // linha parada ha muitas horas e residuo e nao pode impedir a pessoa de pedir
+            $aberta = Ride::query()->where('passenger_id', $passenger->id)
+                ->whereIn('status', ['requested', 'searching', 'accepted', 'driver_arrived', 'in_progress'])
+                ->where('updated_at', '>', now()->subHours(6))
+                ->exists();
+            abort_if($aberta, 409, 'Você já tem uma corrida em andamento. Termine ou cancele antes de pedir outra.');
+
+            return $this->criarPedido($passenger, $data);
+        } finally {
+            $trava->release();
+        }
+    }
+
+    private function criarPedido(User $passenger, array $data): Ride
+    {
         $city = City::query()
             ->where('id', $data['city_id'])
             ->where('tenant_id', $passenger->tenant_id)

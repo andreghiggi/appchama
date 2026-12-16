@@ -224,13 +224,18 @@ class MatchDriverJob implements ShouldQueue
 
         $prefs = \App\Models\PassengerDriverPref::withoutGlobalScopes()->where('passenger_id', $ride->passenger_id)->pluck('kind', 'driver_id')->all();
 
-        $lista = array_values(array_filter($nearby, function (array $c) use ($ride, $exigeMaquininha, $carteira, $prefs): bool {
+        $bloquearam = \Illuminate\Support\Facades\DB::table('driver_passenger_blocks')->where('passenger_id', $ride->passenger_id)->pluck('driver_id')->all();
+
+        $lista = array_values(array_filter($nearby, function (array $c) use ($ride, $exigeMaquininha, $carteira, $prefs, $bloquearam): bool {
             $driver = $c['driver'];
             if (! ($driver instanceof \App\Models\Driver)) {
                 return true; // dublê de teste
             }
             if (($prefs[$driver->user_id] ?? null) === 'blocked') {
                 return false; // o passageiro bloqueou este motorista
+            }
+            if (in_array($driver->user_id, $bloquearam, true)) {
+                return false; // o motorista bloqueou este passageiro
             }
             if ($exigeMaquininha && ! $driver->has_card_machine) {
                 return false;
