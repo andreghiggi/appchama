@@ -245,9 +245,12 @@ export default function RideScreen({ ride: initial, onFinish, onCompleted, onAwa
             {ride.payment_status === 'paid' ? (
               <Text style={{ color: theme.ink, fontWeight: '700' }}>✓ Pago. {ride.en_route_at ? 'O motorista está a caminho.' : 'Aguardando o motorista sair.'}</Text>
             ) : (
-              <Pressable onPress={() => onPay(ride)}>
-                <Text style={{ color: theme.ink, fontWeight: '800' }}>Pague agora para o motorista poder sair (toque aqui)</Text>
-              </Pressable>
+              <>
+                <Text style={{ color: theme.ink, fontWeight: '700', marginBottom: 8 }}>Corrida longa: o pagamento é antecipado. O motorista só sai depois que você pagar.</Text>
+                <Pressable style={{ backgroundColor: theme.amber, borderRadius: 12, paddingVertical: 14, alignItems: 'center' }} onPress={() => onPay(ride)}>
+                  <Text style={{ color: theme.ink, fontWeight: '800', fontSize: 16 }}>Pagar corrida agora</Text>
+                </Pressable>
+              </>
             )}
           </View>
         ) : null}
