@@ -10,11 +10,18 @@ const VERIFICAR_A_CADA_MS = 30 * 60 * 1000;
 
 /** Codigo de versao instalado (o mesmo numero que vai para a Google Play). */
 function versaoInstalada(): number {
-  const v = Constants.expoConfig?.android?.versionCode;
+  const v = Platform.OS === 'ios' ? Constants.expoConfig?.ios?.buildNumber : Constants.expoConfig?.android?.versionCode;
   return typeof v === 'number' ? v : Number(v ?? 0) || 0;
 }
 
-function abrirLoja(): void {
+const APP_STORE_ID = { passenger: '6841072442', driver: '6841072050' };
+const LOJA = Platform.OS === 'ios' ? 'App Store' : 'Play Store';
+
+function abrirLoja(app: 'passenger' | 'driver'): void {
+  if (Platform.OS === 'ios') {
+    Linking.openURL(`https://apps.apple.com/br/app/id${APP_STORE_ID[app]}`).catch(() => undefined);
+    return;
+  }
   const pacote = Constants.expoConfig?.android?.package;
   if (!pacote) return;
   Linking.openURL(`market://details?id=${pacote}`).catch(() =>
@@ -32,9 +39,9 @@ export default function AvisoAtualizacao({ app }: { app: 'passenger' | 'driver' 
   const rodando = useRef(true);
 
   const verificar = useCallback(async () => {
-    if (Platform.OS !== 'android') return;
+    if (Platform.OS !== 'android' && Platform.OS !== 'ios') return;
     try {
-      const r = await api.appVersion(app);
+      const r = await api.appVersion(app, Platform.OS === 'ios' ? 'ios' : 'android');
       if (rodando.current) setInfo(r);
     } catch {
       /* sem rede: tenta de novo depois */
@@ -69,10 +76,10 @@ export default function AvisoAtualizacao({ app }: { app: 'passenger' | 'driver' 
           <Text style={estilos.titulo}>{obrigatoria ? 'Atualização necessária' : 'Nova versão disponível'}</Text>
           <Text style={estilos.texto}>
             {obrigatoria
-              ? 'Esta versão do app não funciona mais. Atualize na Play Store para continuar.'
-              : 'Há uma versão mais nova do app com melhorias e correções. Atualize na Play Store.'}
+              ? 'Esta versão do app não funciona mais. Atualize o app para continuar.'
+              : `Há uma versão mais nova do app com melhorias e correções. Atualize na ${LOJA}.`}
           </Text>
-          <Pressable style={estilos.botao} onPress={abrirLoja}>
+          <Pressable style={estilos.botao} onPress={() => abrirLoja(app)}>
             <Text style={estilos.botaoTexto}>Atualizar agora</Text>
           </Pressable>
           {obrigatoria ? null : (

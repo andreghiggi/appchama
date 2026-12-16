@@ -146,11 +146,30 @@ function ChatModal({ rideId, visivel, onFechar, papel }: { rideId: string; visiv
     }
   };
 
+  const outro = papel === 'passenger' ? 'motorista' : 'passageiro';
+  const denunciar = async (bloquear: boolean) => {
+    try {
+      await api.openSupportTicket('report', `Denúncia do ${outro} enviada pelo chat da corrida${bloquear ? ' (usuário bloqueado)' : ''}. Revisar as mensagens desta corrida.`, rideId);
+      if (bloquear) await api.blockFromRide(rideId);
+      Alert.alert('Recebido', bloquear ? `A equipe foi avisada e você não será mais pareado com este ${outro}.` : 'A equipe foi avisada e vai analisar em até 24 horas.');
+    } catch (e) {
+      Alert.alert('Não foi possível enviar', e instanceof Error ? e.message : 'Tente de novo.');
+    }
+  };
+  const abrirDenuncia = () => {
+    Alert.alert('Denunciar ou bloquear', `Mensagem ofensiva, assédio ou golpe? A equipe analisa. Ao bloquear, você não recebe mais corridas com este ${outro}.`, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Denunciar', onPress: () => { void denunciar(false); } },
+      { text: 'Denunciar e bloquear', style: 'destructive', onPress: () => { void denunciar(true); } },
+    ]);
+  };
+
   return (
     <Modal visible={visivel} animationType="slide" onRequestClose={() => onFechar(msgs[msgs.length - 1]?.id ?? null)}>
       <KeyboardAvoidingView style={styles.chat} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.chatTopo}>
           <Text style={styles.chatTitulo}>Conversa da corrida</Text>
+          <Pressable onPress={abrirDenuncia} hitSlop={10}><Text style={[styles.fechar, { color: '#D32F2F' }]}>Denunciar</Text></Pressable>
           <Pressable onPress={() => onFechar(msgs[msgs.length - 1]?.id ?? null)} hitSlop={10}><Text style={styles.fechar}>Fechar</Text></Pressable>
         </View>
         <FlatList
