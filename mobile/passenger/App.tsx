@@ -198,7 +198,7 @@ function MainApp() {
         tabBarHideOnKeyboard: true,
       })}
     >
-      <Tab.Screen name="Início" options={{ title: `Olá, ${user.name.split(' ')[0]}`, tabBarLabel: 'Início' }}>
+      <Tab.Screen name="Início" options={{ title: 'Vai de 55', tabBarLabel: 'Início' }}>
         {() => <HomeScreen onRideActive={setActiveRide} />}
       </Tab.Screen>
       <Tab.Screen name="Corridas" component={HistoryScreen} />
