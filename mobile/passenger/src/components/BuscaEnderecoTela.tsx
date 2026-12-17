@@ -23,13 +23,15 @@ type Props = {
   onClose: () => void;
   /** So no embarque: volta a usar o GPS. */
   onUseGps?: () => void;
+  /** No destino: mostra de onde a pessoa vai sair, com a opcao de trocar. */
+  partida?: { texto: string; onTrocar: () => void };
 };
 
 /**
  * Tela cheia de busca de endereco ou local (hospital, mercado...).
  * Fica por cima da tela do mapa, que nao muda de tamanho quando o teclado sobe.
  */
-export default function BuscaEnderecoTela({ titulo, placeholder, near, cityId, onSelect, onClose, onUseGps }: Props) {
+export default function BuscaEnderecoTela({ titulo, placeholder, near, cityId, onSelect, onClose, onUseGps, partida }: Props) {
   const [texto, setTexto] = useState('');
   const [resultados, setResultados] = useState<GeocodeResult[]>([]);
   const [buscando, setBuscando] = useState(false);
@@ -86,6 +88,15 @@ export default function BuscaEnderecoTela({ titulo, placeholder, near, cityId, o
         <Text style={estilos.titulo}>{titulo}</Text>
       </View>
 
+      {partida ? (
+        <Pressable style={estilos.partida} onPress={partida.onTrocar} accessibilityRole="button">
+          <View style={{ flex: 1 }}>
+            <Text style={estilos.partidaRotulo}>Partida</Text>
+            <Text style={estilos.partidaTexto} numberOfLines={1}>{partida.texto}</Text>
+          </View>
+          <Text style={estilos.partidaTrocar}>Trocar</Text>
+        </Pressable>
+      ) : null}
       <View style={estilos.campoWrap}>
         <TextInput
           style={estilos.campo}
@@ -145,6 +156,10 @@ const estilos = StyleSheet.create({
   campo: { flex: 1, fontSize: 15, color: theme.ink, paddingHorizontal: 14, paddingVertical: 12 },
   carregando: { marginRight: 12 },
   lista: { flex: 1 },
+  partida: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: theme.paper, borderRadius: 12, borderWidth: 1, borderColor: theme.line },
+  partidaRotulo: { fontSize: 11, color: theme.textSecondary },
+  partidaTexto: { fontSize: 14, color: theme.ink },
+  partidaTrocar: { fontSize: 13, fontWeight: '700', color: '#0B6E62' },
   item: { paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: theme.line, backgroundColor: theme.paper },
   itemTexto: { fontSize: 14, color: theme.ink, lineHeight: 20 },
   erro: { paddingHorizontal: 20, paddingVertical: 14, color: theme.danger, fontSize: 13 },
