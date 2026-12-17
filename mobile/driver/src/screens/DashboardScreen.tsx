@@ -13,6 +13,8 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../shared/api';
 import { LogoutButton } from '../components/LogoutButton';
+import { Modal as ModalConta, Pressable as ToqueConta, Text as TextoConta, View as VistaConta } from 'react-native';
+import ContaScreen from '../../../shared/ContaScreen';
 import { useAuth } from '../context/AuthContext';
 import { iniciarLocalizacaoSegundoPlano, pararLocalizacaoSegundoPlano } from '../../../shared/backgroundLocation';
 import { requestCurrentLocation, startLocationWatch } from '../../../shared/location';
@@ -51,7 +53,8 @@ function tempoOnline(desde: number | null, agora: number): string {
 }
 
 export default function DashboardScreen({ onOffer, onOpenWallet, onOpenHistory, onOpenSupport, onOpenRide }: Props) {
-  const { logout } = useAuth();
+  const { logout, user: usuarioLogado } = useAuth();
+  const [contaAberta, setContaAberta] = useState(false);
   const queryClient = useQueryClient();
   const [online, setOnline] = useState(false);
   const [region, setRegion] = useState(() => regiaoPadrao());
@@ -326,7 +329,22 @@ export default function DashboardScreen({ onOffer, onOpenWallet, onOpenHistory, 
           </Text>
         </View>
         <Switch value={online} onValueChange={(v) => void toggleOnline(v)} trackColor={{ true: theme.mint }} />
-        <LogoutButton compact onPress={handleLogout} />
+        <ToqueConta onPress={() => setContaAberta(true)} hitSlop={8} accessibilityRole="button" style={{ paddingHorizontal: 10, paddingVertical: 8 }}>
+          <TextoConta style={{ fontWeight: '700', color: theme.ink }}>Conta</TextoConta>
+        </ToqueConta>
+        <ModalConta visible={contaAberta} animationType="slide" onRequestClose={() => setContaAberta(false)}>
+          <VistaConta style={{ flex: 1, backgroundColor: theme.bg, paddingTop: 48 }}>
+            <ToqueConta onPress={() => setContaAberta(false)} hitSlop={10} accessibilityRole="button" style={{ paddingHorizontal: 20, paddingVertical: 10 }}>
+              <TextoConta style={{ fontWeight: '700', color: theme.ink, fontSize: 16 }}>← Voltar</TextoConta>
+            </ToqueConta>
+            <ContaScreen
+              nome={usuarioLogado?.name}
+              detalhe={usuarioLogado?.phone ?? usuarioLogado?.email}
+              onSair={() => { setContaAberta(false); void handleLogout(); }}
+              onContaExcluida={async () => { setContaAberta(false); await handleLogout(); }}
+            />
+          </VistaConta>
+        </ModalConta>
       </View>
 
       <View style={styles.statsRow}>

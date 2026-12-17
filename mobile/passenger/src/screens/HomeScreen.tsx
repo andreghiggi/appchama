@@ -35,6 +35,7 @@ import { AppMap, AppMarker, AppNearbyCars, AppRoute, type NearbyCar } from '../.
 import { theme } from '../../../shared/theme';
 import type { City, Ride } from '../../../shared/types';
 import BuscaEnderecoTela from '../components/BuscaEnderecoTela';
+import { Janela, JanelaAgendar, textoAgendamento } from '../components/PedidoJanelas';
 import { useAuth } from '../context/AuthContext';
 
 const MAX_PARADAS = 5;
@@ -53,22 +54,6 @@ type RideEstimate = {
   stopsFee: number;
   routePoints: Array<{ latitude: number; longitude: number }>;
 };
-
-type Quando = { rotulo: string; data: () => Date | null };
-const amanha = (h: number) => () => {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  d.setHours(h, 0, 0, 0);
-  return d;
-};
-const QUANDO_OPCOES: Quando[] = [
-  { rotulo: 'Agora', data: () => null },
-  { rotulo: 'Em 1 hora', data: () => new Date(Date.now() + 60 * 60000) },
-  { rotulo: 'Em 3 horas', data: () => new Date(Date.now() + 180 * 60000) },
-  { rotulo: 'Amanhã 7h', data: amanha(7) },
-  { rotulo: 'Amanhã 12h', data: amanha(12) },
-  { rotulo: 'Amanhã 18h', data: amanha(18) },
-];
 
 const PAY_OPCOES: { id: 'app' | 'direct_pix' | 'direct_cash' | 'direct_card_machine'; rotulo: string }[] = [
   { id: 'app', rotulo: 'Pagar no app' },
@@ -157,7 +142,30 @@ export default function HomeScreen({ onRideActive }: Props) {
   const [outraPessoa, setOutraPessoa] = useState(false);
   const [riderName, setRiderName] = useState('');
   const [riderPhone, setRiderPhone] = useState('');
-  const [quandoIdx, setQuandoIdx] = useState(0);
+  const [agendadaPara, setAgendadaPara] = useState<Date | null>(null);
+  // O que está aberto por cima da tela: opcionais, pagamento ou a escolha de dia e hora.
+  const [janela, setJanela] = useState<null | 'opcoes' | 'pagamento' | 'agendar'>(null);
+  // Últimos destinos, para pedir de novo com um toque na tela inicial.
+  const [recentes, setRecentes] = useState<GeocodeResult[]>([]);
+  useEffect(() => {
+    api
+      .listRides(1)
+      .then((r) => {
+        const vistos = new Set<string>();
+        const lista: GeocodeResult[] = [];
+        for (const c of r.data ?? []) {
+          const lat = Number(c.destination_lat);
+          const lng = Number(c.destination_lng);
+          const label = c.destination_address;
+          if (!label || !lat || !lng || vistos.has(label)) continue;
+          vistos.add(label);
+          lista.push({ label, latitude: lat, longitude: lng });
+          if (lista.length >= 3) break;
+        }
+        setRecentes(lista);
+      })
+      .catch(() => undefined);
+  }, []);
   const [payPref, setPayPref] = useState<'app' | 'direct_pix' | 'direct_cash' | 'direct_card_machine' | 'company'>('app');
   const [cashChange, setCashChange] = useState('');
   const [originSuggestions, setOriginSuggestions] = useState<GeocodeResult[]>([]);
@@ -638,6 +646,7 @@ export default function HomeScreen({ onRideActive }: Props) {
 
   const clearDestination = () => {
     setStops([]);
+    setAgendadaPara(null);
     setMapaExpandido(false);
     setDestination('');
     setDestinationPoint(null);
@@ -655,6 +664,12 @@ export default function HomeScreen({ onRideActive }: Props) {
     }
     if (!destinationPoint) {
       Alert.alert('Destino', 'Selecione um endereço de destino na lista.');
+      return;
+    }
+
+    if (agendadaPara && agendadaPara.getTime() < Date.now() + 30 * 60000) {
+      Alert.alert('Agendamento', 'Esse horário ficou muito perto. Escolha outro horário.');
+      setJanela('agendar');
       return;
     }
 
@@ -678,7 +693,7 @@ export default function HomeScreen({ onRideActive }: Props) {
         ...(cupomOk && payPref === 'app' ? { coupon_code: cupomOk.code } : {}),
         ...(needs.length ? { needs } : {}),
         ...(outraPessoa && riderName.trim() ? { rider_name: riderName.trim(), ...(riderPhone.replace(/\D/g, '').length >= 10 ? { rider_phone: riderPhone.replace(/\D/g, '') } : {}) } : {}),
-        ...(quandoIdx > 0 ? { scheduled_for: QUANDO_OPCOES[quandoIdx].data()?.toISOString() } : {}),
+        ...(agendadaPara ? { scheduled_for: agendadaPara.toISOString() } : {}),
         ...(payPref === 'direct_cash' && Number(cashChange.replace(',', '.')) > 0
           ? { cash_change_for: Number(cashChange.replace(',', '.')) }
           : {}),
@@ -690,8 +705,7 @@ export default function HomeScreen({ onRideActive }: Props) {
           : {}),
       });
       if (ride.status === 'scheduled') {
-        Alert.alert('Corrida agendada', `Pronto! Vamos procurar o motorista perto de ${QUANDO_OPCOES[quandoIdx].data()?.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) ?? ''}. Você recebe um aviso. Para cancelar, vá na aba Corridas.`);
-        setQuandoIdx(0);
+        Alert.alert('Corrida agendada', `Pronto! Vamos procurar o motorista perto de ${agendadaPara ? textoAgendamento(agendadaPara) : ''}. Você recebe um aviso. Para cancelar, vá na aba Corridas.`);
         clearDestination();
       } else {
         onRideActive(ride);
@@ -702,6 +716,14 @@ export default function HomeScreen({ onRideActive }: Props) {
       setLoading(false);
     }
   };
+
+  const marcadas = needs.length + (outraPessoa ? 1 : 0) + (pickupReference.trim() ? 1 : 0);
+  const nomePagamento = prepago
+    ? 'Pagar no app (corrida longa)'
+    : payPref === 'company'
+      ? empresa?.name ?? 'Empresa'
+      : PAY_OPCOES.find((o) => o.id === payPref)?.rotulo ?? 'Pagar no app';
+  const primeiroNome = user?.name?.split(' ')[0];
 
   return (
     <View style={styles.container}>
@@ -731,12 +753,23 @@ export default function HomeScreen({ onRideActive }: Props) {
             </>
           ) : null}
         </AppMap>
+        {destinationPoint ? (
+          <View style={styles.topoMapa} pointerEvents="box-none">
+            <Pressable style={styles.voltarMapa} onPress={clearDestination} hitSlop={8} accessibilityRole="button" accessibilityLabel="Voltar">
+              <Text style={styles.voltarMapaTexto}>←</Text>
+            </Pressable>
+            <View style={styles.quando}>
+              <Pressable style={[styles.quandoBtn, !agendadaPara && styles.quandoBtnOn]} onPress={() => setAgendadaPara(null)} accessibilityRole="button">
+                <Text style={[styles.quandoTexto, !agendadaPara && styles.quandoTextoOn]}>Agora</Text>
+              </Pressable>
+              <Pressable style={[styles.quandoBtn, agendadaPara && styles.quandoBtnOn]} onPress={() => setJanela('agendar')} accessibilityRole="button">
+                <Text style={[styles.quandoTexto, agendadaPara && styles.quandoTextoOn]}>{agendadaPara ? textoAgendamento(agendadaPara) : 'Agendar'}</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
         <MapLocateButton onPress={centerOnUser} loading={locating} />
       </View>
-      <Pressable style={styles.alca} onPress={() => setMapaExpandido(!mapaExpandido)} hitSlop={6}>
-        <View style={styles.alcaBarra} />
-        <Text style={styles.alcaTexto}>{mapaExpandido ? 'Recolher mapa' : 'Expandir mapa'}</Text>
-      </Pressable>
 
       {areaError ? (
         <View style={styles.areaErrorBanner}>
@@ -759,248 +792,240 @@ export default function HomeScreen({ onRideActive }: Props) {
         </View>
       ) : null}
 
-      <ScrollView
-        style={styles.sheetScroll}
-        contentContainerStyle={styles.sheet}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.routeRow}>
-          <View style={[styles.routeBadge, styles.routeBadgeFrom]}>
-            <Text style={styles.routeBadgeText}>De</Text>
-          </View>
-          <View style={styles.routeInputWrap}>
-            <Pressable style={styles.routeFake} onPress={() => setBusca('origem')}>
-              <Text style={styles.routeFakeText} numberOfLines={1}>
-                {pickupLabel ?? (followGps ? 'Minha localização' : 'Ponto escolhido no mapa')}
-              </Text>
+      {!destinationPoint ? (
+        <View style={styles.inicio}>
+          <Text style={styles.saudacao}>Olá{primeiroNome ? `, ${primeiroNome}` : ''}</Text>
+          <View style={styles.campoLinha}>
+            <Pressable style={styles.campoDestino} onPress={() => setBusca('destino')} accessibilityRole="button">
+              <Text style={styles.campoLupa}>🔍</Text>
+              <Text style={styles.campoTexto}>Para onde?</Text>
             </Pressable>
-            <Pressable style={styles.clearBtn} onPress={() => void centerOnUser()} hitSlop={6}>
-              <Text style={styles.clearBtnText}>◎</Text>
+            <Pressable style={styles.campoAgendar} onPress={() => setJanela('agendar')} accessibilityRole="button" accessibilityLabel="Agendar corrida">
+              <Text style={styles.campoAgendarTexto}>📅</Text>
             </Pressable>
           </View>
-        </View>
-        {followGps && !destinationPoint ? (
-          <Text style={styles.gpsHint}>● Sua localização atual · toque para trocar</Text>
-        ) : null}
-        <TextInput
-          style={styles.referenceInput}
-          value={pickupReference}
-          onChangeText={setPickupReference}
-          placeholder="Ponto de referência (ex.: portão azul)"
-          placeholderTextColor="#8A93A0"
-          maxLength={120}
-          returnKeyType="done"
-        />
-        {!destinationPoint && atalhos.length > 0 ? (
-          <View style={styles.payRow}>
-            {atalhos.slice(0, 4).map((a) => (
-              <Pressable key={a.id} style={styles.payChip} onPress={() => void selectDestination({ latitude: Number(a.lat), longitude: Number(a.lng), label: a.address })}>
-                <Text style={styles.payChipText}>{a.label === 'Casa' ? '🏠 ' : a.label === 'Trabalho' ? '💼 ' : '📌 '}{a.label}</Text>
-              </Pressable>
-            ))}
-          </View>
-        ) : null}
-        {destinationPoint ? (
-          <View style={styles.payRow}>
-            <Text style={styles.payChipText}>Salvar destino como:</Text>
-            {(['Casa', 'Trabalho'] as const).map((r) => (
-              <Pressable key={r} style={styles.payChip} onPress={() => void salvarAtalho(r)}>
-                <Text style={styles.payChipText}>{r === 'Casa' ? '🏠 Casa' : '💼 Trabalho'}</Text>
-              </Pressable>
-            ))}
-          </View>
-        ) : null}
-        <View style={styles.payRow}>
-          {QUANDO_OPCOES.map((o, i) => (
-            <Pressable key={o.rotulo} onPress={() => setQuandoIdx(i)} style={[styles.payChip, quandoIdx === i && styles.payChipOn]}>
-              <Text style={[styles.payChipText, quandoIdx === i && styles.payChipTextOn]}>{i === 0 ? '🕒 ' : ''}{o.rotulo}</Text>
+          {agendadaPara ? (
+            <Text style={styles.avisoAgendada}>Agendando para {textoAgendamento(agendadaPara)}. Escolha o destino.</Text>
+          ) : null}
+          {[
+            ...atalhos.slice(0, 2).map((x) => ({ icone: x.label === 'Casa' ? '🏠' : x.label === 'Trabalho' ? '💼' : '📌', titulo: x.label, ponto: { label: x.address, latitude: Number(x.lat), longitude: Number(x.lng) } })),
+            ...recentes.filter((r) => !atalhos.slice(0, 2).some((x) => x.address === r.label)).map((r) => ({ icone: '🕘', titulo: r.label, ponto: r })),
+          ].slice(0, 3).map((item) => (
+            <Pressable key={`${item.icone}-${item.ponto.label}`} style={styles.recente} onPress={() => void selectDestination(item.ponto)}>
+              <Text style={styles.recenteIcone}>{item.icone}</Text>
+              <Text style={styles.recenteTexto} numberOfLines={1}>{item.titulo}</Text>
             </Pressable>
           ))}
+          {/* só aparece quando o app não conseguiu descobrir a cidade sozinho */}
+          {operatingCities.length > 0 && (!city || areaError) ? (
+            <View style={[styles.cityPicker, { marginTop: 10, marginBottom: 0 }]}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                {operatingCities.map((item) => (
+                  <Pressable key={item.id} style={[styles.cityChip, city?.id === item.id && styles.cityChipActive]} onPress={() => void selectOperatingCity(item)}>
+                    <Text style={[styles.cityChipText, city?.id === item.id && styles.cityChipTextActive]}>{item.name}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </View>
+          ) : null}
         </View>
+      ) : (
+        <>
+          <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheet} keyboardShouldPersistTaps="handled">
+            <View style={styles.tituloLinha}>
+              <Text style={styles.tituloFolha}>Confirme a corrida</Text>
+              <Pressable style={[styles.opcoesBtn, marcadas > 0 && styles.opcoesBtnOn]} onPress={() => setJanela('opcoes')} accessibilityRole="button">
+                <Text style={styles.opcoesTexto}>Opcionais{marcadas > 0 ? ` (${marcadas})` : ''}</Text>
+              </Pressable>
+            </View>
+
+            <View style={styles.trajeto}>
+              <Pressable style={styles.trajetoLinha} onPress={() => setBusca('origem')}>
+                <View style={[styles.ponto, { backgroundColor: theme.ink }]} />
+                <Text style={styles.trajetoTexto} numberOfLines={1}>{pickupLabel ?? 'Ponto escolhido no mapa'}</Text>
+              </Pressable>
+              {stops.map((p, i) => (
+                <View key={`${p.latitude},${p.longitude},${i}`} style={styles.trajetoLinha}>
+                  <View style={[styles.ponto, { backgroundColor: theme.mint }]} />
+                  <Text style={styles.trajetoTexto} numberOfLines={1}>{i + 1}ª parada: {p.label}</Text>
+                  <View style={styles.stopActions}>
+                    <Pressable disabled={i === 0} style={[styles.stopBtn, i === 0 && styles.stopBtnOff]} onPress={() => moveStop(i, -1)} hitSlop={6}>
+                      <Text style={styles.stopBtnText}>▲</Text>
+                    </Pressable>
+                    <Pressable disabled={i === stops.length - 1} style={[styles.stopBtn, i === stops.length - 1 && styles.stopBtnOff]} onPress={() => moveStop(i, 1)} hitSlop={6}>
+                      <Text style={styles.stopBtnText}>▼</Text>
+                    </Pressable>
+                    <Pressable style={styles.stopBtn} onPress={() => removeStop(i)} hitSlop={6}>
+                      <Text style={styles.stopBtnText}>✕</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ))}
+              <View style={styles.trajetoLinha}>
+                <Pressable style={styles.trajetoToque} onPress={() => setBusca('destino')}>
+                  <View style={[styles.ponto, { backgroundColor: theme.danger }]} />
+                  <Text style={styles.trajetoTexto} numberOfLines={1}>{destination}</Text>
+                </Pressable>
+                {stops.length < MAX_PARADAS ? (
+                  <Pressable style={styles.maisParada} onPress={() => setBusca('parada')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Adicionar parada">
+                    <Text style={styles.maisParadaTexto}>+ parada</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            </View>
+
+            <View style={styles.categoria}>
+              <Text style={styles.categoriaIcone}>🚗</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.categoriaNome}>Vai de 55</Text>
+                {fareEstimate ? (
+                  <Text style={styles.fareMeta}>{fareEstimate.distanceKm.toFixed(1).replace('.', ',')} km · ~{fareEstimate.durationMin} min</Text>
+                ) : null}
+                {fareEstimate && fareEstimate.stopsCount > 0 ? (
+                  <Text style={styles.fareMeta}>
+                    Trajeto {formatBrl(fareEstimate.routeFare)} + {fareEstimate.stopsCount === 1 ? '1 parada' : `${fareEstimate.stopsCount} paradas`} {formatBrl(fareEstimate.stopsFee)}
+                  </Text>
+                ) : null}
+              </View>
+              {estimating ? (
+                <ActivityIndicator color={theme.ink} />
+              ) : fareEstimate && fareEstimate.fare > 0 ? (
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={styles.fareValue}>{formatBrl(cupomOk && (payPref === 'app' || prepago) ? cupomOk.pay : fareEstimate.fare)}</Text>
+                  {cupomOk && (payPref === 'app' || prepago) ? <Text style={styles.precoAntes}>{formatBrl(fareEstimate.fare)}</Text> : null}
+                </View>
+              ) : null}
+            </View>
+            {estimateError ? <Text style={styles.inlineError}>{estimateError}</Text> : null}
+
+            {prepago ? (
+              <View style={styles.avisoLonga}>
+                <Text style={{ fontWeight: '800', color: theme.ink, fontSize: 13 }}>Corrida longa: pagamento antecipado</Text>
+                <Text style={{ color: theme.ink, fontSize: 12, marginTop: 2 }}>
+                  Acima de {prepago.km} km o pagamento é feito pelo app (Pix ou cartão) logo depois que o motorista aceitar, antes dele sair.
+                  Se você cancelar antes de ele sair, devolvemos o valor inteiro. Cancelando com ele já a caminho, devolvemos menos {formatBrl(prepago.fee)}.
+                </Text>
+              </View>
+            ) : null}
+
+            <Pressable style={styles.pagamentoLinha} onPress={() => setJanela('pagamento')} accessibilityRole="button">
+              <Text style={styles.recenteIcone}>💳</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.pagamentoNome}>{nomePagamento}</Text>
+                <Text style={styles.fareMeta}>{cupomOk ? `Cupom ${cupomOk.code} aplicado` : 'Forma de pagamento'}</Text>
+              </View>
+              <Text style={styles.seta}>›</Text>
+            </Pressable>
+            {fareEstimate && fareEstimate.fare > 0 && dividaCancel > 0 && payPref !== 'company' ? (
+              <Text style={[styles.fareMeta, { marginTop: 6 }]}>+ {formatBrl(dividaCancel)} de taxa de cancelamento anterior. Total: {formatBrl(fareEstimate.fare + dividaCancel)}</Text>
+            ) : null}
+          </ScrollView>
+          <View style={styles.footer}>
+            <Pressable style={styles.button} onPress={requestRide} disabled={loading || Boolean(areaError)}>
+              {loading ? (
+                <ActivityIndicator color={theme.ink} />
+              ) : (
+                <Text style={styles.buttonText}>{agendadaPara ? 'Agendar corrida' : 'Confirmar corrida'}</Text>
+              )}
+            </Pressable>
+          </View>
+        </>
+      )}
+
+      <Janela visivel={janela === 'opcoes'} titulo="Opcionais" onFechar={() => setJanela(null)}>
         <View style={styles.payRow}>
           {NECESSIDADES.map((n) => (
-            <Pressable key={n.id} onPress={() => setNeeds((l) => (l.includes(n.id) ? l.filter((x) => x !== n.id) : [...l, n.id]))} style={[styles.payChip, needs.includes(n.id) && styles.payChipOn]}>
-              <Text style={[styles.payChipText, needs.includes(n.id) && styles.payChipTextOn]}>{n.rotulo}</Text>
+            <Pressable key={n.id} onPress={() => setNeeds((l) => (l.includes(n.id) ? l.filter((x) => x !== n.id) : [...l, n.id]))} style={[styles.opcaoChip, needs.includes(n.id) && styles.payChipOn]}>
+              <Text style={[styles.opcaoChipTexto, needs.includes(n.id) && styles.payChipTextOn]}>{n.rotulo}</Text>
             </Pressable>
           ))}
-          <Pressable onPress={() => setOutraPessoa((v) => !v)} style={[styles.payChip, outraPessoa && styles.payChipOn]}>
-            <Text style={[styles.payChipText, outraPessoa && styles.payChipTextOn]}>👤 Para outra pessoa</Text>
+          <Pressable onPress={() => setOutraPessoa((v) => !v)} style={[styles.opcaoChip, outraPessoa && styles.payChipOn]}>
+            <Text style={[styles.opcaoChipTexto, outraPessoa && styles.payChipTextOn]}>👤 Para outra pessoa</Text>
           </Pressable>
         </View>
         {outraPessoa ? (
-          <View style={{ gap: 6 }}>
+          <View style={{ gap: 6, marginTop: 6 }}>
             <TextInput style={styles.referenceInput} value={riderName} onChangeText={setRiderName} placeholder="Nome de quem vai viajar" placeholderTextColor="#8A93A0" maxLength={80} />
             <TextInput style={styles.referenceInput} value={riderPhone} onChangeText={setRiderPhone} placeholder="Telefone dela (opcional)" placeholderTextColor="#8A93A0" keyboardType="phone-pad" maxLength={16} />
           </View>
         ) : null}
+        <Text style={styles.janelaRotulo}>Ponto de referência do embarque</Text>
+        <TextInput style={[styles.referenceInput, { marginTop: 0 }]} value={pickupReference} onChangeText={setPickupReference} placeholder="Ex.: portão azul" placeholderTextColor="#8A93A0" maxLength={120} returnKeyType="done" />
+        {destinationPoint ? (
+          <>
+            <Text style={styles.janelaRotulo}>Salvar este destino como</Text>
+            <View style={[styles.payRow, { marginTop: 0 }]}>
+              {(['Casa', 'Trabalho'] as const).map((r) => (
+                <Pressable key={r} style={styles.opcaoChip} onPress={() => void salvarAtalho(r).then(() => Alert.alert('Salvo', `Destino salvo como ${r}.`))}>
+                  <Text style={styles.opcaoChipTexto}>{r === 'Casa' ? '🏠 Casa' : '💼 Trabalho'}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </>
+        ) : null}
+      </Janela>
+
+      <Janela visivel={janela === 'pagamento'} titulo="Forma de pagamento" onFechar={() => setJanela(null)}>
         {prepago ? (
-          <View style={{ backgroundColor: '#FFF8DB', borderRadius: 10, padding: 10, marginTop: 6 }}>
-            <Text style={{ fontWeight: '800', color: theme.ink, fontSize: 13 }}>Corrida longa: pagamento antecipado</Text>
-            <Text style={{ color: theme.ink, fontSize: 12, marginTop: 2 }}>
-              Acima de {prepago.km} km o pagamento é feito pelo app (Pix ou cartão) logo depois que o motorista aceitar, antes dele sair.
-              Se você cancelar antes de ele sair, devolvemos o valor inteiro. Cancelando com ele já a caminho, devolvemos menos {formatBrl(prepago.fee)}.
-            </Text>
-          </View>
+          <Text style={styles.fareMeta}>Esta corrida é longa e precisa ser paga pelo app.</Text>
         ) : (
-        <View style={styles.payRow}>
-          {empresa ? (
-            <Pressable onPress={() => setPayPref('company')} style={[styles.payChip, payPref === 'company' && styles.payChipOn]}>
-              <Text style={[styles.payChipText, payPref === 'company' && styles.payChipTextOn]}>🏢 {empresa.name}</Text>
+          [
+            ...(empresa ? [{ id: 'company' as const, rotulo: `🏢 ${empresa.name}` }] : []),
+            ...PAY_OPCOES,
+          ].map((o) => (
+            <Pressable key={o.id} style={styles.opcaoLinha} onPress={() => setPayPref(o.id)} accessibilityRole="radio">
+              <Text style={styles.opcaoLinhaTexto}>{o.rotulo}</Text>
+              <View style={[styles.radio, payPref === o.id && styles.radioOn]} />
             </Pressable>
-          ) : null}
-          {PAY_OPCOES.map((o) => (
-            <Pressable key={o.id} onPress={() => setPayPref(o.id)} style={[styles.payChip, payPref === o.id && styles.payChipOn]}>
-              <Text style={[styles.payChipText, payPref === o.id && styles.payChipTextOn]}>{o.rotulo}</Text>
-            </Pressable>
-          ))}
-        </View>
+          ))
         )}
-        {fareEstimate && (payPref === 'app' || prepago) ? (
-          <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
-            <TextInput style={[styles.referenceInput, { flex: 1, marginTop: 0 }]} value={cupom} onChangeText={(t) => { setCupom(t); setCupomOk(null); }} placeholder="Cupom de desconto" placeholderTextColor="#8A93A0" autoCapitalize="characters" maxLength={30} />
-            <Pressable style={styles.payChip} onPress={aplicarCupom}><Text style={styles.payChipText}>Aplicar</Text></Pressable>
-          </View>
-        ) : null}
-        {cupomOk ? <Text style={styles.payChipText}>🎟 Desconto de {formatBrl(cupomOk.discount)}: você paga {formatBrl(cupomOk.pay)}</Text> : null}
         {!prepago && payPref === 'direct_cash' ? (
-          <TextInput
-            style={styles.referenceInput}
-            value={cashChange}
-            onChangeText={setCashChange}
-            placeholder="Troco para quanto? (opcional, ex.: 100)"
-            placeholderTextColor="#8A93A0"
-            keyboardType="numeric"
-            maxLength={7}
-          />
+          <TextInput style={styles.referenceInput} value={cashChange} onChangeText={setCashChange} placeholder="Troco para quanto? (opcional, ex.: 100)" placeholderTextColor="#8A93A0" keyboardType="numeric" maxLength={7} />
         ) : null}
-
-        {stops.map((p, i) => (
-          <View key={`${p.latitude},${p.longitude},${i}`} style={styles.routeRow}>
-            <View style={[styles.routeBadge, styles.routeBadgeStop]}>
-              <Text style={styles.routeBadgeText}>{i + 1}ª</Text>
+        {fareEstimate && (payPref === 'app' || prepago) ? (
+          <>
+            <Text style={styles.janelaRotulo}>Cupom</Text>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              <TextInput style={[styles.referenceInput, { flex: 1, marginTop: 0, marginBottom: 0 }]} value={cupom} onChangeText={(t) => { setCupom(t); setCupomOk(null); }} placeholder="Cupom de desconto" placeholderTextColor="#8A93A0" autoCapitalize="characters" maxLength={30} />
+              <Pressable style={[styles.opcaoChip, { justifyContent: 'center' }]} onPress={aplicarCupom}><Text style={styles.opcaoChipTexto}>Aplicar</Text></Pressable>
             </View>
-            <View style={styles.routeInputWrap}>
-              <Text style={styles.routeFakeText} numberOfLines={1}>{p.label}</Text>
-              <View style={styles.stopActions}>
-                <Pressable disabled={i === 0} style={[styles.stopBtn, i === 0 && styles.stopBtnOff]} onPress={() => moveStop(i, -1)} hitSlop={6}>
-                  <Text style={styles.stopBtnText}>▲</Text>
-                </Pressable>
-                <Pressable disabled={i === stops.length - 1} style={[styles.stopBtn, i === stops.length - 1 && styles.stopBtnOff]} onPress={() => moveStop(i, 1)} hitSlop={6}>
-                  <Text style={styles.stopBtnText}>▼</Text>
-                </Pressable>
-                <Pressable style={styles.stopBtn} onPress={() => removeStop(i)} hitSlop={6}>
-                  <Text style={styles.stopBtnText}>✕</Text>
-                </Pressable>
-              </View>
-            </View>
-          </View>
-        ))}
+            {cupomOk ? <Text style={[styles.fareMeta, { marginTop: 6 }]}>🎟 Desconto de {formatBrl(cupomOk.discount)}: você paga {formatBrl(cupomOk.pay)}</Text> : null}
+          </>
+        ) : null}
+      </Janela>
 
-        <View style={styles.routeRow}>
-          <View style={[styles.routeBadge, styles.routeBadgeTo]}>
-            <Text style={styles.routeBadgeText}>Para</Text>
-          </View>
-          <View style={styles.routeInputWrap}>
-            <Pressable style={styles.routeFake} onPress={() => setBusca('destino')}>
-              <Text style={[styles.routeFakeText, !destination && { color: theme.textMuted }]} numberOfLines={1}>
-                {destination || 'Para onde? (rua, hospital, mercado...)'}
-              </Text>
-            </Pressable>
-            {destinationPoint ? (
-              <Pressable style={styles.clearBtn} onPress={clearDestination}>
-                <Text style={styles.clearBtnText}>✕</Text>
-              </Pressable>
-            ) : null}
-          </View>
-        </View>
-        {destinationPoint && stops.length < MAX_PARADAS ? (
-          <Pressable style={styles.addStop} onPress={() => setBusca('parada')}>
-            <Text style={styles.addStopText}>+ Adicionar parada</Text>
-            {fareEstimate && fareEstimate.stopFee > 0 ? (
-              <Text style={styles.addStopHint}>+ {formatBrl(fareEstimate.stopFee)} por parada</Text>
-            ) : null}
-          </Pressable>
-        ) : null}
-        {operatingCities.length > 0 && !destinationPoint ? (
-          <View style={styles.cityPicker}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {operatingCities.map((item) => {
-                const selected = city?.id === item.id;
-                return (
-                  <Pressable
-                    key={item.id}
-                    style={[styles.cityChip, selected && styles.cityChipActive]}
-                    onPress={() => void selectOperatingCity(item)}
-                  >
-                    <Text style={[styles.cityChipText, selected && styles.cityChipTextActive]}>
-                      {item.name}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          </View>
-        ) : null}
-        {city && !destinationPoint ? (
-          <Text style={styles.cityHint}>
-            Área de {city.name} · até {maxRadiusKm} km
-          </Text>
-        ) : null}
+      <JanelaAgendar
+        visivel={janela === 'agendar'}
+        atual={agendadaPara}
+        onFechar={() => setJanela(null)}
+        onEscolher={(d) => {
+          setAgendadaPara(d);
+          setJanela(null);
+          if (!destinationPoint) setBusca('destino');
+        }}
+      />
 
-        {estimating ? (
-          <ActivityIndicator color={theme.mint} style={{ marginBottom: 8 }} />
-        ) : null}
-        {estimateError ? <Text style={styles.inlineError}>{estimateError}</Text> : null}
-      </ScrollView>
       {busca ? (
         <BuscaEnderecoTela
+          key={busca}
           titulo={busca === 'origem' ? 'Onde você está?' : busca === 'parada' ? 'Onde é a parada?' : 'Para onde?'}
           placeholder={busca === 'origem' ? 'Digite o endereço de embarque' : busca === 'parada' ? 'Endereço da parada no caminho' : 'Rua, hospital, mercado, farmácia...'}
           near={activePickup}
           cityId={city?.id}
+          partida={busca === 'destino' ? { texto: pickupLabel ?? (followGps ? 'Minha localização' : 'Ponto escolhido no mapa'), onTrocar: () => setBusca('origem') } : undefined}
           onClose={() => setBusca(null)}
-          onUseGps={busca === 'origem' ? () => { setBusca(null); void centerOnUser(); } : undefined}
+          onUseGps={busca === 'origem' ? () => { setBusca(destinationPoint ? null : 'destino'); void centerOnUser(); } : undefined}
           onSelect={(item) => {
             const qual = busca;
             setBusca(null);
-            if (qual === 'origem') void selectOrigin(item);
-            else if (qual === 'parada') setStops((lista) => (lista.length >= MAX_PARADAS ? lista : [...lista, item]));
+            if (qual === 'origem') {
+              void selectOrigin(item);
+              if (!destinationPoint) setBusca('destino');
+            } else if (qual === 'parada') setStops((lista) => (lista.length >= MAX_PARADAS ? lista : [...lista, item]));
             else void selectDestination(item);
           }}
         />
       ) : null}
-      <View style={styles.footer}>
-        {/* o valor fica junto do botão: aparece sempre, em qualquer tamanho de tela */}
-        {fareEstimate && fareEstimate.fare > 0 ? (
-          <View style={styles.fareBox}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.fareTitle}>Estimativa</Text>
-              <Text style={styles.fareMeta}>
-                {fareEstimate.distanceKm.toFixed(1).replace('.', ',')} km · ~{fareEstimate.durationMin} min
-              </Text>
-              {fareEstimate.stopsCount > 0 ? (
-                <>
-                  <Text style={styles.fareMeta}>Trajeto completo: {formatBrl(fareEstimate.routeFare)}</Text>
-                  <Text style={styles.fareMeta}>
-                    {fareEstimate.stopsCount === 1 ? '1 parada' : `${fareEstimate.stopsCount} paradas`} ({fareEstimate.stopsCount} × {formatBrl(fareEstimate.stopFee)}): {formatBrl(fareEstimate.stopsFee)}
-                  </Text>
-                </>
-              ) : null}
-            </View>
-            <Text style={styles.fareValue}>{formatBrl(fareEstimate.fare)}</Text>
-          </View>
-        ) : null}
-        {fareEstimate && fareEstimate.fare > 0 && dividaCancel > 0 && payPref !== 'company' ? (
-          <Text style={styles.payChipText}>+ {formatBrl(dividaCancel)} de taxa de cancelamento anterior (somada a esta corrida). Total: {formatBrl(fareEstimate.fare + dividaCancel)}</Text>
-        ) : null}
-        <Pressable style={styles.button} onPress={requestRide} disabled={loading || Boolean(areaError)}>
-          {loading ? (
-            <ActivityIndicator color={theme.ink} />
-          ) : (
-            <Text style={styles.buttonText}>Pedir corrida</Text>
-          )}
-        </Pressable>
-      </View>
     </View>
   );
 }
@@ -1174,6 +1199,53 @@ const styles = StyleSheet.create({
   fareTitle: { fontSize: 12, color: '#0B6E62', fontWeight: '600' },
   fareValue: { fontSize: 22, fontWeight: '700', color: theme.ink },
   fareMeta: { fontSize: 12, color: theme.textSecondary, marginTop: 2 },
+  topoMapa: { position: 'absolute', top: 12, left: 12, right: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  voltarMapa: { position: 'absolute', left: 0, width: 42, height: 42, borderRadius: 21, backgroundColor: theme.paper, alignItems: 'center', justifyContent: 'center', elevation: 4, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 6 },
+  voltarMapaTexto: { fontSize: 22, color: theme.ink, fontWeight: '700' },
+  quando: { flexDirection: 'row', backgroundColor: theme.paper, borderRadius: 999, padding: 4, elevation: 4, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 6, maxWidth: '74%' },
+  quandoBtn: { borderRadius: 999, paddingVertical: 9, paddingHorizontal: 14, flexShrink: 1 },
+  quandoBtnOn: { backgroundColor: theme.ink },
+  quandoTexto: { fontSize: 13, fontWeight: '600', color: theme.ink },
+  quandoTextoOn: { color: '#fff' },
+  inicio: { backgroundColor: theme.paper, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 14 },
+  saudacao: { fontSize: 17, fontWeight: '700', color: theme.ink, textAlign: 'center', marginBottom: 12 },
+  campoLinha: { flexDirection: 'row', gap: 10 },
+  campoDestino: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.bg, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 15 },
+  campoLupa: { fontSize: 15 },
+  campoTexto: { fontSize: 16, fontWeight: '600', color: theme.ink },
+  campoAgendar: { width: 52, borderRadius: 999, borderWidth: 1, borderColor: theme.line, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.paper },
+  campoAgendarTexto: { fontSize: 19 },
+  avisoAgendada: { marginTop: 8, fontSize: 12, color: theme.textSecondary, textAlign: 'center' },
+  recente: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: theme.line },
+  recenteIcone: { fontSize: 17 },
+  recenteTexto: { flex: 1, fontSize: 14, color: theme.ink },
+  tituloLinha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  tituloFolha: { fontSize: 16, fontWeight: '700', color: theme.ink },
+  opcoesBtn: { borderWidth: 1, borderColor: theme.line, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: theme.paper },
+  opcoesBtnOn: { backgroundColor: theme.amber, borderColor: theme.amber },
+  opcoesTexto: { fontSize: 13, fontWeight: '700', color: theme.ink },
+  trajeto: { backgroundColor: theme.bg, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 2 },
+  trajetoLinha: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 40 },
+  trajetoToque: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 40 },
+  trajetoTexto: { flex: 1, fontSize: 13, color: theme.ink },
+  ponto: { width: 9, height: 9, borderRadius: 5 },
+  maisParada: { paddingVertical: 8 },
+  maisParadaTexto: { fontSize: 12, fontWeight: '700', color: '#0B6E62' },
+  categoria: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: theme.mintBg, borderRadius: 14, padding: 12, marginTop: 10 },
+  categoriaIcone: { fontSize: 26 },
+  categoriaNome: { fontSize: 15, fontWeight: '700', color: theme.ink },
+  precoAntes: { fontSize: 12, color: theme.textSecondary, textDecorationLine: 'line-through' },
+  avisoLonga: { backgroundColor: '#FFF8DB', borderRadius: 10, padding: 10, marginTop: 8 },
+  pagamentoLinha: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 4 },
+  pagamentoNome: { fontSize: 14, fontWeight: '600', color: theme.ink },
+  seta: { fontSize: 26, color: theme.textSecondary },
+  janelaRotulo: { fontSize: 13, fontWeight: '700', color: theme.ink, marginTop: 16, marginBottom: 8 },
+  opcaoChip: { borderWidth: 1, borderColor: theme.line, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: theme.paper },
+  opcaoChipTexto: { fontSize: 14, color: theme.ink },
+  opcaoLinha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: theme.line },
+  opcaoLinhaTexto: { fontSize: 15, color: theme.ink },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: theme.line },
+  radioOn: { borderWidth: 7, borderColor: theme.ink },
   button: {
     backgroundColor: theme.amber,
     borderRadius: 13,

@@ -1,3 +1,5 @@
+import { Alert } from 'react-native';
+import ContaScreen from '../shared/ContaScreen';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, ImageSourcePropType, Platform, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
@@ -32,8 +34,16 @@ const ICONES_ABAS: Record<string, ImageSourcePropType> = {
   'Início': require('./assets/abas/inicio.png'),
   Corridas: require('./assets/abas/corridas.png'),
   Ajuda: require('./assets/abas/ajuda.png'),
-  Sair: require('./assets/abas/sair.png'),
+  Conta: require('./assets/abas/conta.png'),
 };
+
+function confirmarSaida(sair: () => void | Promise<void>) {
+  if (Platform.OS === 'web') { void sair(); return; }
+  Alert.alert('Sair do app?', 'Você vai precisar entrar de novo para pedir uma corrida.', [
+    { text: 'Voltar', style: 'cancel' },
+    { text: 'Sair', style: 'destructive', onPress: () => void sair() },
+  ]);
+}
 
 function MainApp() {
   const { user, loading, logout } = useAuth();
@@ -188,15 +198,15 @@ function MainApp() {
         tabBarHideOnKeyboard: true,
       })}
     >
-      <Tab.Screen name="Início" options={{ title: `Olá, ${user.name.split(' ')[0]}`, tabBarLabel: 'Início' }}>
+      <Tab.Screen name="Início" options={{ title: 'Vai de 55', tabBarLabel: 'Início' }}>
         {() => <HomeScreen onRideActive={setActiveRide} />}
       </Tab.Screen>
       <Tab.Screen name="Corridas" component={HistoryScreen} />
       <Tab.Screen name="Ajuda" options={{ title: 'Ajuda e suporte', tabBarLabel: 'Ajuda', tabBarBadge: ajudaNova > 0 ? ajudaNova : undefined }}>
         {() => <SuporteScreen papel="passenger" onContaExcluida={logout} />}
       </Tab.Screen>
-      <Tab.Screen name="Sair" listeners={{ tabPress: (e) => { e.preventDefault(); logout(); } }}>
-        {() => null}
+      <Tab.Screen name="Conta" options={{ title: 'Minha conta', tabBarLabel: 'Conta' }}>
+        {() => <ContaScreen nome={user.name} detalhe={user.phone ?? user.email} onSair={() => confirmarSaida(logout)} onContaExcluida={logout} />}
       </Tab.Screen>
     </Tab.Navigator>
   );

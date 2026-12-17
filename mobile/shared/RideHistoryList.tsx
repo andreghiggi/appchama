@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Linking, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { api } from './api';
+import { abrirDenuncia } from './denuncia';
 import { formatBrl } from './fare';
 import { rideStatusLabel } from './labels';
 import { theme } from './theme';
@@ -173,6 +174,11 @@ Corrida: ${formatBrl(Number(item.final_fare))}`
                 }}
               >
                 <Text style={{ color: theme.ink, fontWeight: '700', marginTop: 6, fontSize: 12 }}>Ver recibo</Text>
+              </Pressable>
+            ) : null}
+            {outro && item.status !== 'scheduled' ? (
+              <Pressable hitSlop={6} onPress={() => abrirDenuncia(item.id, papel)} accessibilityRole="button">
+                <Text style={{ color: '#B91C1C', fontWeight: '700', marginTop: 8, fontSize: 12 }}>Denunciar ou bloquear</Text>
               </Pressable>
             ) : null}
             {item.status.startsWith('canceled') && item.canceled_reason ? (
